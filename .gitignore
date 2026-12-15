@@ -12,6 +12,10 @@ output/
 # Node.js 依赖（可通过 npm install 重新安装）
 node_modules/
 
+# Electron 打包产物（体积大，本地生成即可）
+desktop/release/
+desktop/node_modules/
+
 # Python 缓存
 __pycache__/
 *.pyc

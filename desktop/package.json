@@ -1,0 +1,66 @@
+{
+  "name": "music-exam",
+  "productName": "音乐中考模拟试题",
+  "version": "1.0.0",
+  "description": "模拟音乐中考 · 在线练习与学情系统（学生端/教师端）",
+  "author": "luoxiong24116",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist": "electron-builder --mac --win"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.musicexam.app",
+    "productName": "音乐中考模拟试题",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "icon.png",
+      {
+        "from": "..",
+        "to": "site",
+        "filter": [
+          "index.html",
+          "student.html",
+          "teacher.html",
+          "preview-pixel-pet.html",
+          "音乐中考模拟试题.html",
+          "js/**/*",
+          "img/**/*",
+          "audio/**/*"
+        ]
+      }
+    ],
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        "dmg"
+      ],
+      "icon": "icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "音乐中考模拟试题"
+    }
+  }
+}

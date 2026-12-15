@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>音乐中考 · 教师端</title>
+<style>
+:root{
+  --ios-blue:#007AFF;--ios-blue-d:#0062CC;--ios-blue-l:rgba(0,122,255,.12);
+  --ios-bg:#F2F2F7;--ios-card:#FFFFFF;--ios-line:#E5E5EA;--ios-line2:#EFEFF4;
+  --ios-ink:#1C1C1E;--ios-ink2:#8E8E93;--ios-ink3:#C7C7CC;
+  --ios-ok:#34C759;--ios-ok-l:rgba(52,199,89,.14);
+  --ios-bad:#FF3B30;--ios-bad-l:rgba(255,59,48,.12);
+  --ios-warn:#FF9500;--ios-warn-l:rgba(255,149,0,.14);
+  --ios-r:20px;--ios-r-md:14px;--ios-r-sm:12px;--ios-r-pill:999px;
+  --ios-sh:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+  --ios-sh-blue:0 6px 16px rgba(0,122,255,.28);
+  --ios-ease:cubic-bezier(.32,.72,0,1);
+  --ios-font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --bg:var(--ios-bg);--card:var(--ios-card);--line:var(--ios-line);--line2:var(--ios-line2);
+  --ink:var(--ios-ink);--ink2:var(--ios-ink2);--ink3:var(--ios-ink3);
+  --brand:var(--ios-blue);--brand2:var(--ios-blue-d);--brandsoft:var(--ios-blue-l);
+  --ok:var(--ios-ok);--oksoft:var(--ios-ok-l);
+  --warn:var(--ios-warn);--warnsoft:var(--ios-warn-l);
+  --err:var(--ios-bad);--errsoft:var(--ios-bad-l);
+  --r:var(--ios-r);--sh:var(--ios-sh);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--ios-font)}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--ios-r);box-shadow:var(--ios-sh);padding:16px;margin-bottom:14px}
+h1{font-size:20px;font-weight:700;letter-spacing:-0.02em;margin:0}h2{font-size:17px;font-weight:700;margin:0 0 10px}h3{font-size:15px;font-weight:700;margin:0 0 8px}
+.muted{color:var(--ink2);font-size:13px}.tiny{color:var(--ink3);font-size:12px}
+button{font:inherit;border-radius:var(--ios-r-pill);border:1px solid transparent;background:rgba(118,118,128,.12);color:var(--ink);padding:8px 16px;cursor:pointer;transition:transform .15s var(--ios-ease),background .15s var(--ios-ease),opacity .15s var(--ios-ease)}
+button:hover{background:rgba(118,118,128,.18)}
+button:active{transform:scale(.97)}
+.btn{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:var(--ios-sh-blue)}
+.btn:hover{background:var(--brand2);border-color:var(--brand2)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.gray{background:rgba(118,118,128,.12);color:var(--ink)}
+.btn.danger{background:var(--errsoft);color:var(--err);border-color:transparent}
+.sm{padding:5px 12px;font-size:13px}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ios-r-sm);background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brandsoft)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--ios-r-md);padding:12px 14px}
+.kpi b{display:block;font-size:22px;line-height:1.3}.kpi span{font-size:12px;color:var(--ink3)}
+.tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.tb{padding:8px 14px;border-radius:var(--ios-r-sm);background:transparent;color:var(--ink2);border:1px solid transparent}
+.tb.on{background:var(--brand);color:#fff;box-shadow:var(--ios-sh-blue)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line2)}
+th{font-size:12px;color:var(--ink3);background:var(--bg);font-weight:600}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
+.scroll{overflow-x:auto}
+.rate{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--bg)}
+.rate.g{background:var(--oksoft);color:var(--ok)}.rate.y{background:var(--warnsoft);color:var(--warn)}.rate.r{background:var(--errsoft);color:var(--err)}
+.kprow{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.kp-n{width:120px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kp-bar{flex:1;height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+.kp-bar i{display:block;height:100%;border-radius:7px}
+.kp-v{width:96px;flex:none;text-align:right;font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.sg{padding:6px 12px;border:1px solid var(--line);border-radius:var(--ios-r-pill);background:#fff;font-size:13px;color:var(--ink2);transition:.15s var(--ios-ease)}
+.sg.on{background:var(--brand);border-color:var(--brand);color:#fff}
+/* ---- 学校→班级→学生 三级折叠树 ---- */
+.orgtree{display:flex;flex-direction:column;gap:8px}
+.org-node{border:1px solid var(--line);border-radius:var(--ios-r-md);overflow:hidden;background:var(--card)}
+.org-head{width:100%;display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--bg);border:none;text-align:left;font-size:14px;cursor:pointer;color:var(--ink);font-family:inherit}
+.org-school>.org-head{font-weight:700;font-size:15px}
+.org-class>.org-head{padding-left:26px;font-weight:600;background:transparent}
+.org-head:hover{background:var(--brandsoft)}
+.org-arrow{width:14px;flex:none;color:var(--ink3);font-size:12px}
+.org-label{flex:1;min-width:0}
+.org-meta{font-size:12px;color:var(--ink3);font-weight:400;flex:none}
+.org-children{padding:8px;border-top:1px solid var(--line2)}
+.org-class .org-children{padding:6px}
+.org-module>.org-head{padding-left:42px;font-weight:500;background:transparent;font-size:13.5px}
+.org-module .org-children{padding:6px}
+.org-hint{font-size:12px;color:var(--ink3);padding:2px 4px}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:#fff;border-radius:var(--ios-r);max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:18px;box-shadow:var(--ios-sh-lg)}
+.err{color:var(--err);font-size:13px}
+.ok{color:var(--ok);font-size:13px}
+.am{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:14px}
+.am:last-child{border-bottom:none}
+.am .nm{width:220px;flex:none}
+@media(max-width:640px){.am .nm{width:100%}.kp-n{width:88px}.kp-v{width:70px}}
+.login{max-width:360px;margin:8vh auto}
+.hidden{display:none!important}
+/* ---- iPad 侧边栏布局 ---- */
+.layout{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+.sidebar{position:sticky;top:16px}
+.sidebar .tabs{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.sidebar .tb{text-align:left;width:100%;padding:10px 14px;border-radius:var(--ios-r-sm);color:var(--ink)}
+.sidebar .tb.on{background:var(--brand);color:#fff}
+.content{min-width:0}
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .sidebar{position:static}
+  .sidebar .tabs{flex-direction:row;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
+  .sidebar .tb{width:auto;padding:8px 14px}
+}
+/* ---- 试卷编辑器 ---- */
+.pe-wrap{display:grid;grid-template-columns:250px 1fr;gap:14px;align-items:start}
+.pe-list{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;max-height:72vh;overflow:auto}
+.pe-item{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:9px;padding:9px 10px;margin-bottom:3px}
+.pe-item.on{background:var(--brandsoft);border-color:var(--brand)}
+.pe-item b{display:block;font-size:13px;line-height:1.4}
+.pe-meta{display:block;font-size:11px;color:var(--ink3);margin-top:3px}
+.pe-tag{display:inline-block;padding:1px 6px;border-radius:8px;background:var(--bg);color:var(--ink3);font-size:10px;margin-left:4px}
+.pe-tag.ok{background:var(--oksoft);color:var(--ok)}
+.pe-add{width:100%;margin-top:6px;border:1px dashed var(--line);background:transparent;color:var(--ink2);font-size:12px}
+.pe-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.pe-editor{min-width:0}
+.pe-sec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.pe-sec-h{font-weight:700;font-size:15px;margin-bottom:10px;color:var(--brand2)}
+.pe-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px}
+.pe-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2)}
+.pe-f.wide{grid-column:1/-1}
+.pe-f input,.pe-f textarea{width:100%;font-size:13px;padding:6px 8px}
+.pe-f textarea{min-height:52px;resize:vertical}
+.pe-pass{border:1px solid var(--line);border-radius:10px;padding:10px;margin:9px 0;background:var(--bg)}
+.pe-pass-h,.pe-q-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.pe-pass-h b,.pe-q-h b{color:var(--brand2)}
+.pe-btns{display:flex;gap:4px;flex-wrap:wrap}
+.pe-mini{font-size:11px;padding:3px 8px;border-radius:7px;background:#fff;color:var(--ink2)}
+.pe-mini.on{background:var(--brandsoft);color:var(--brand2);border-color:var(--brand)}
+.pe-mini:disabled{opacity:.4;cursor:not-allowed}
+.pe-passadd,.pe-qadd{width:100%;border:1px dashed var(--line);background:transparent;color:var(--ink2);font-size:12px;padding:7px;margin-top:6px}
+.pe-audio{margin:8px 0}
+.pe-audio audio{height:32px;width:100%;max-width:420px}
+.pe-qs{margin-top:8px}
+.pe-q{background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px;margin:7px 0}
+.pe-qrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:7px 0}
+.pe-opts{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin:7px 0}
+.pe-opt{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:3px 7px}
+.pe-opt.on{background:var(--oksoft);border-color:var(--ok)}
+.pe-opt span{font-weight:700;color:var(--brand2);font-size:12px;width:14px;flex:none}
+.pe-opt input{border:none;background:transparent;width:100%;font-size:12px;padding:2px}
+.pe-dual{margin-top:7px;padding:7px;border-left:3px solid var(--warn);background:var(--warnsoft);border-radius:6px;font-size:12px}
+.pe-toast{position:fixed;right:18px;bottom:18px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--ios-r-sm);font-size:13px;opacity:0;transform:translateY(8px);transition:.2s var(--ios-ease);pointer-events:none;z-index:80}
+.pe-toast.show{opacity:1;transform:none}
+#pe-sync.dirty{background:var(--warn);border-color:var(--warn)}
+@media(max-width:760px){.pe-wrap{grid-template-columns:1fr}.pe-list{max-height:180px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ============ 登录 ============ -->
+<div id="v-login" class="card login">
+  <button class="btn gray sm" id="btn-login-back" style="margin-bottom:10px">← 返回</button>
+  <h1 style="margin-bottom:6px">音乐中考 · 教师端</h1>
+  <p class="muted" style="margin:0 0 16px">请输入教师账号密码</p>
+  <div class="grid" style="gap:10px">
+    <input id="lg-u" placeholder="账号" autocomplete="username">
+    <input id="lg-p" type="password" placeholder="密码" autocomplete="current-password">
+    <button class="btn" id="lg-go">登 录</button>
+  </div>
+  <p id="lg-err" class="err" style="margin-top:10px"></p>
+  <div class="row" style="margin-top:4px;justify-content:center">
+    <button class="btn ghost sm" id="lg-chpwd">修改密码</button>
+  </div>
+
+  <!-- 修改密码表单（默认隐藏） -->
+  <div id="lg-chpwd-box" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">
+    <div class="grid" style="gap:10px">
+      <input id="chpwd-old" type="password" placeholder="当前密码" autocomplete="current-password">
+      <input id="chpwd-new" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password">
+      <input id="chpwd-new2" type="password" placeholder="再次输入新密码" autocomplete="new-password">
+      <div class="row" style="gap:10px">
+        <button class="btn" id="chpwd-go" style="flex:1">确认修改</button>
+        <button class="btn gray" id="chpwd-cancel">取消</button>
+      </div>
+    </div>
+    <p id="chpwd-msg" class="err" style="margin-top:10px"></p>
+  </div>
+
+  <p class="tiny" style="margin-top:14px">
+    说明：账号校验在浏览器前端完成，作用是防止学生误入教师端，<b>不是真正的加密防护</b>；
+    数据读写受云端数据库权限控制。
+  </p>
+</div>
+
+<!-- ============ 主体 ============ -->
+<div id="v-main" class="hidden">
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="card" style="margin-bottom:10px">
+        <h1 style="font-size:16px">音乐中考 · 教师端</h1>
+        <p class="muted" style="margin:2px 0 0" id="hd-sub"></p>
+      </div>
+      <div class="tabs">
+        <button class="tb" data-t="stu">学生名单</button>
+        <button class="tb on" data-t="kb">学情看板</button>
+        <button class="tb" data-t="ed">试卷编辑</button>
+        <button class="tb" data-t="ex">模拟卷下发</button>
+        <button class="tb" data-t="au">音频管理</button>
+      </div>
+      <div class="row" style="padding:0 4px">
+        <button class="btn gray sm" id="btn-main-back">← 返回</button>
+        <button class="btn gray sm" id="btn-reload">刷新数据</button>
+        <button class="btn gray sm" id="btn-out">退出登录</button>
+      </div>
+    </aside>
+
+    <div class="content">
+      <div id="pane-stu" class="hidden"></div>
+      <div id="pane-kb"></div>
+      <div id="pane-ed" class="hidden"></div>
+      <div id="pane-ex" class="hidden"></div>
+      <div id="pane-au" class="hidden"></div>
+    </div>
+  </div>
+</div>
+
+</div>
+<div id="modal" class="mask hidden"><div class="modal" id="modal-body"></div></div>
+
+<script src="js/boot.js?v=20261207"></script>
+<script src="js/cloud-sdk.js?v=20261207"></script>
+<script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
+<script src="js/cloud.js?v=20261207"></script>
+<script src="js/petdata.js?v=20261207"></script>
+<script src="js/qbank.js?v=20261207"></script>
+<script src="js/papers2.js?v=20261207"></script>
+<script src="js/paper-editor.js?v=20261207"></script>
+<script src="js/grading.js?v=20261207"></script>
+<script src="js/pacing.js?v=20261207"></script>
+<script>
+/* =========================================================================
+   教师端
+   账号校验：jsd / 123456781@ —— 前端明文校验，仅用于防止学生误入教师端，
+   并非真正的安全加密；真正的数据保护由云端数据库的权限策略负责。
+   ========================================================================= */
+/* 教师端账号密码：默认 jsd / 123456781@，可在登录界面「修改密码」后持久化到本机 localStorage。
+   注意：这是前端明文校验，仅用于防止学生误入教师端，并非真正的加密防护。 */
+var AUTH_DEFAULT = { user: 'jsd', pass: '123456781@' };
+/* 此处更换存储 key，使旧密码缓存自动失效，全部设备统一切换到新默认密码；
+   后续教师仍可通过登录页「修改密码」自行调整。 */
+var AUTH_KEY = 'mzzk_teacher_auth_v2';
+function loadAuth() {
+  try {
+    var raw = localStorage.getItem(AUTH_KEY);
+    if (raw) { var o = JSON.parse(raw); if (o && o.user && o.pass) return o; }
+  } catch (e) {}
+  return { user: AUTH_DEFAULT.user, pass: AUTH_DEFAULT.pass };
+}
+var AUTH = loadAuth();
+/* 登录后默认进入「学情看板」：教师最关心的是每个学生的信息与情况，
+   学生名单仍可随时从左侧切换。 */
+var ST = { tab: 'kb', school: '', cls: '', students: [], records: [], exams: [], pets: [], practice: {} };
+/* 数据加载状态：名单为空时给出可见提示，不再让页面「静默空白」 */
+var DATA_ERR = '';
+
+function $(s) { return document.querySelector(s); }
+function $$ (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function fmt(ts) { if (!ts) return '—'; var d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function rate(r) { return r >= 80 ? 'g' : (r >= 60 ? 'y' : 'r'); }
+function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+/* 说明：学生端仍有「累计答题满 300 题才显示正确率」的激励设计，
+   但教师端需要看到全部学生的真实学情，因此这里不再做隐藏。
+   之前大量学生因题量不足显示「未解锁」，看起来就像「没有学生情况」。 */
+var GRADE_MIN_TOTAL = 500;   /* 累计答题满 500 题才显示成绩（与学生端口径一致） */
+function gradeUnlocked(total) { return (total || 0) >= GRADE_MIN_TOTAL; }
+function gradeRate(ok, total) { return pct(ok, total) + '%'; }
+function gradeRateHtml(ok, total) {
+  return '<span class="rate ' + rate(pct(ok, total)) + '">' + pct(ok, total) + '%</span>';
+}
+
+/* ---------------- 登录 ---------------- */
+$('#lg-go').onclick = function () {
+  var u = $('#lg-u').value.trim(), p = $('#lg-p').value;
+  if (u === AUTH.user && p === AUTH.pass) {
+    sessionStorage.setItem('mzzk_teacher', '1');
+    enter();
+  } else { $('#lg-err').textContent = '账号或密码不正确'; }
+};
+$('#lg-p').onkeydown = function (e) { if (e.key === 'Enter') $('#lg-go').click(); };
+
+/* ---------------- 修改密码 ---------------- */
+$('#lg-chpwd').onclick = function () {
+  var box = $('#lg-chpwd-box');
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) {
+    $('#chpwd-msg').textContent = '';
+    $('#chpwd-old').value = ''; $('#chpwd-new').value = ''; $('#chpwd-new2').value = '';
+    $('#chpwd-old').focus();
+  }
+};
+$('#chpwd-cancel').onclick = function () {
+  $('#lg-chpwd-box').classList.add('hidden');
+  $('#chpwd-msg').textContent = '';
+};
+$('#chpwd-go').onclick = function () {
+  var msg = $('#chpwd-msg');
+  var oldp = $('#chpwd-old').value;
+  var n1 = $('#chpwd-new').value;
+  var n2 = $('#chpwd-new2').value;
+  if (oldp !== AUTH.pass) { msg.textContent = '当前密码不正确'; return; }
+  if (n1.length < 6) { msg.textContent = '新密码至少 6 位'; return; }
+  if (n1 !== n2) { msg.textContent = '两次输入的新密码不一致'; return; }
+  if (n1 === oldp) { msg.textContent = '新密码不能与当前密码相同'; return; }
+  try {
+    localStorage.setItem(AUTH_KEY, JSON.stringify({ user: AUTH.user, pass: n1 }));
+  } catch (e) { /* localStorage 不可用时仍更新内存，本次会话内生效 */ }
+  AUTH.pass = n1;
+  msg.style.color = '#16a34a';
+  msg.textContent = '密码已修改，请用新密码登录';
+  msg.style.color = '';
+  $('#chpwd-old').value = ''; $('#chpwd-new').value = ''; $('#chpwd-new2').value = '';
+  $('#lg-p').value = '';
+  $('#lg-p').focus();
+  setTimeout(function () { $('#lg-chpwd-box').classList.add('hidden'); }, 1200);
+};
+$('#chpwd-new2').onkeydown = function (e) { if (e.key === 'Enter') $('#chpwd-go').click(); };
+$('#btn-out').onclick = function () { sessionStorage.removeItem('mzzk_teacher'); location.reload(); };
+$('#btn-reload').onclick = function () { loadAll(); };
+/* 返回根节点：门户（选择学生端/教师端） */
+function backToPortal(){ location.href = 'index.html' + location.search; }
+$('#btn-login-back').onclick = backToPortal;               /* 登录屏 → 门户 */
+$('#btn-main-back').onclick = function () {                /* 主界面 → 登录屏 */
+  sessionStorage.removeItem('mzzk_teacher');
+  location.reload();
+};
+
+function enter() {
+  $('#v-login').classList.add('hidden');
+  $('#v-main').classList.remove('hidden');
+  if (!DB.ok()) toast('云服务未连接，数据可能为空；请检查网络后点“刷新数据”');
+  loadAll();
+}
+function toast(msg) {
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:10px;z-index:99;font-size:14px';
+  d.textContent = msg; document.body.appendChild(d);
+  setTimeout(function () { d.remove(); }, 2600);
+}
+
+/* ---------------- 数据 ---------------- */
+/* 单个数据源失败不拖垮整页：以前用 Promise.all 时，成绩/试卷任一请求出错，
+   整个 loadAll 会进入 catch，学生名单被清空，页面看起来「学生都没有了」。 */
+function safeCall(fn, label, fallback) {
+  try {
+    return Promise.resolve(fn()).catch(function (e) {
+      console.warn('[数据加载] ' + label + ' 失败：', e && e.message || e);
+      return fallback;
+    });
+  } catch (e) {
+    console.warn('[数据加载] ' + label + ' 异常：', e && e.message || e);
+    return Promise.resolve(fallback);
+  }
+}
+
+/* 云端 REST 单次最多返回 1000 行（PostgREST 上限），直接 limit=50000 也只会拿到
+   最新 1000 条。历史成绩因此被漏算，看板里不少学生像「没有成绩」。
+   这里按每页 1000 行分页拉取，直到不足一页；单页失败时保留已取到的部分。 */
+/* 分页拉取作答记录。刻意排除 detail 大字段：detail 里塞了每次交卷的错题 JSON，
+   全量返回时单页 1.9MB、6 页需 57 秒，教师端长时间空白。
+   看板主数据（学生总览/模考合格/秒答/明细）都不需要 detail，仅需这些轻量列。 */
+var REC_FIELDS = 'id,sid,name,cls,kind,paper,score,total,correct,wrong,used,done_at';
+function fetchAllRecords() {
+  var c = (typeof cloudInit === 'function') ? cloudInit() : null;
+  if (!c) return safeCall(function () { return DB.records({ limit: 50000 }); }, '记录(降级)', []);
+  var PAGE = 1000, MAXP = 30, all = [], page = 0;
+  function step() {
+    return safeCall(function () {
+      return c.database.from('records').select(REC_FIELDS)
+        .order('done_at', { ascending: false })
+        .range(page * PAGE, (page + 1) * PAGE - 1);
+    }, '记录第' + (page + 1) + '页', { data: [], error: true }).then(function (r) {
+      var arr = (r && !r.error && r.data) || [];
+      all = all.concat(arr);
+      if (arr.length < PAGE || page >= MAXP - 1) return all;
+      page++;
+      return step();
+    });
+  }
+  return step();
+}
+
+function loadAll() {
+  /* 修复：原实现只按班级分别拉记录，凡历史记录缺 cls 字段、或班级值不在名单中的，
+     都会被服务端 eq('cls') 直接过滤掉，导致学情看板漏算、班级筛选口径不一致。
+     现改为分页拉全量，并用学生名单回填记录的 cls。 */
+  return safeCall(function () { return DB.students(); }, '学生名单', []).then(function (students) {
+    students = students || [];
+    var tasks = [fetchAllRecords()];
+    return Promise.all([Promise.resolve(students)]
+      .concat([Promise.all(tasks).then(function (arrs) {
+        var seen = {}, merged = [];
+        arrs.forEach(function (arr) { (arr || []).forEach(function (r) {
+          var k = r.id || (r.sid + '|' + r.done_at + '|' + r.paper + '|' + r.correct);
+          if (seen[k]) return; seen[k] = 1; merged.push(r);
+        }); });
+        /* 学生名单是班级/学校归属的唯一权威来源，用它补齐历史记录的 cls 与 school */
+        var clsOf = {}, schoolOfMap = {};
+        students.forEach(function (s) { if (s.sid) { clsOf[s.sid] = s.cls || ''; schoolOfMap[s.sid] = schoolOf(s); } });
+        merged.forEach(function (r) {
+          if (!r.cls && r.sid && clsOf[r.sid]) r.cls = clsOf[r.sid];
+          if (!r.school && r.sid && schoolOfMap[r.sid]) r.school = schoolOfMap[r.sid];
+        });
+        return merged;
+      })])
+      .concat([
+        safeCall(function () { return DB.exams(); }, '考试列表', []),
+        safeCall(function () { return DB.petsByClass(''); }, '宠物榜', [])
+      ]));
+  }).then(function (r) {
+    ST.students = r[0] || []; ST.records = r[1] || []; ST.exams = r[2] || []; ST.pets = r[3] || [];
+    ST.lastSync = Date.now();
+    /* 注入试卷配置，供历史成绩回查卷面满分 */
+    var pl = [];
+    try { pl = (window.PaperEditor && PaperEditor.getPapers()) || []; } catch (e) { pl = []; }
+    if (!pl.length && typeof PAPERS2 !== 'undefined') pl = PAPERS2;
+    if (window.GRADING) GRADING.setPapers(pl);
+    DATA_ERR = ST.students.length ? '' : '云端学生名单没有读取成功，页面上的学生信息与学情会是空的。';
+    if (!ST.students.length) {
+      $('#hd-sub').textContent = '名单未加载 · 请点下方「重新连接」';
+    } else {
+      $('#hd-sub').textContent = '共 ' + ST.students.length + ' 名学生 · ' + ST.records.length + ' 条作答记录';
+    }
+    render();
+  }).catch(function (e) {
+    toast('数据加载失败：' + (e && e.message || e) + '，请重新打开完整链接或点「刷新数据」');
+    render();
+  });
+}
+
+/* 记录的班级：优先记录自身，其次按学生名单（sid / 姓名）反查 */
+function recCls(r) {
+  if (!r) return '';
+  if (r.cls) return r.cls;
+  var s = ST.students.filter(function (x) {
+    return (r.sid && x.sid === r.sid) || (x.name === r.name);
+  })[0];
+  return s ? (s.cls || '') : '';
+}
+/* 学校回退：旧数据没有 school 字段时统一归入「赤马中学」 */
+function schoolOf(s) { return (s && s.school && String(s.school).trim()) || '赤马中学'; }
+/* 从记录反查学生对象（用于补全记录的 school/cls） */
+function studentOf(r) {
+  if (!r) return null;
+  return ST.students.filter(function (x) {
+    return (r.sid && x.sid === r.sid) || (x.name === r.name);
+  })[0] || null;
+}
+/* 取全部学校（按名单动态提取，赤马中学排前） */
+function allSchools() {
+  var seen = {}, out = [];
+  ST.students.forEach(function (s) { var sc = schoolOf(s); if (!seen[sc]) { seen[sc] = 1; out.push(sc); } });
+  out.sort(function (a, b) {
+    var order = ['赤马中学', '社港中学'];
+    var ia = order.indexOf(a), ib = order.indexOf(b);
+    if (ia >= 0 || ib >= 0) return (ia < 0 ? 1 : (ib < 0 ? -1 : ia - ib));
+    return String(a).localeCompare(String(b), 'zh-Hans-CN');
+  });
+  return out;
+}
+/* 取全部班级（动态提取；可按学校过滤） */
+function allClasses(school) {
+  var seen = {}, out = [];
+  ST.students.forEach(function (s) {
+    if (school && schoolOf(s) !== school) return;
+    if (s.cls && !seen[s.cls]) { seen[s.cls] = 1; out.push(s.cls); }
+  });
+  out.sort(function (a, b) {
+    var na = parseInt(String(a).replace(/\D/g, ''), 10), nb = parseInt(String(b).replace(/\D/g, ''), 10);
+    if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+    return String(a).localeCompare(String(b), 'zh-Hans-CN');
+  });
+  return out;
+}
+/* 从已过滤的学生列表里提取班级（保持数字升序） */
+function classesFrom(stus) {
+  var seen = {}, out = [];
+  (stus || []).forEach(function (s) { if (s.cls && !seen[s.cls]) { seen[s.cls] = 1; out.push(s.cls); } });
+  out.sort(function (a, b) {
+    var na = parseInt(String(a).replace(/\D/g, ''), 10), nb = parseInt(String(b).replace(/\D/g, ''), 10);
+    if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+    return String(a).localeCompare(String(b), 'zh-Hans-CN');
+  });
+  return out;
+}
+
+/* ============ 学校 → 班级 → 学生 三级折叠树 ============
+   教师端所有学生列表统一按此结构逐级展开，默认全部折叠，
+   避免把 372 人一次性铺开造成信息过载。展开状态存 ST.open，重渲染时保留。 */
+if (!ST.open) ST.open = {};   /* key: '作用域|s|学校' 或 '作用域|c|学校|班级' → true 表示展开 */
+/* scope 让「名单/总览/明细」三棵树的展开状态彼此独立，互不干扰 */
+function orgKeySchool(sc, scope) { return (scope || 'main') + '|s|' + sc; }
+function orgKeyCls(sc, cl, scope) { return (scope || 'main') + '|c|' + sc + '|' + cl; }
+
+/* 把学生按 学校 → 班级 分组，学校/班级都按既定顺序排序 */
+function orgGroup(stus) {
+  var g = {};
+  (stus || []).forEach(function (s) {
+    var sc = schoolOf(s), cl = s.cls || '未分班';
+    (g[sc] = g[sc] || {});
+    (g[sc][cl] = g[sc][cl] || []).push(s);
+  });
+  return g;
+}
+/* 渲染三级树。rowFn(s) 返回单个学生的行 HTML（不含 tr 外层由调用方决定，
+   本函数把它包在 <table> 里）；传入的 thead 是表头 <tr> 的内容。 */
+function orgTreeHtml(stus, thead, rowFn, emptyText, scope) {
+  scope = scope || 'main';
+  var g = orgGroup(stus);
+  var schools = allSchools().filter(function (sc) { return !!g[sc]; });
+  /* 兼容名单里出现、但不在 allSchools 已知顺序里的学校 */
+  Object.keys(g).forEach(function (sc) { if (schools.indexOf(sc) < 0) schools.push(sc); });
+  if (!schools.length) return '<p class="muted">' + esc(emptyText || '暂无学生') + '</p>';
+  var html = '<div class="orgtree">';
+  schools.forEach(function (sc) {
+    var clss = Object.keys(g[sc]);
+    clss.sort(function (a, b) {
+      var na = parseInt(String(a).replace(/\D/g, ''), 10), nb = parseInt(String(b).replace(/\D/g, ''), 10);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+      return String(a).localeCompare(String(b), 'zh-Hans-CN');
+    });
+    var scN = 0; clss.forEach(function (c) { scN += g[sc][c].length; });
+    var sOpen = !!ST.open[orgKeySchool(sc, scope)];
+    html += '<div class="org-node org-school">' +
+      '<button type="button" class="org-head" data-org="s" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '">' +
+      '<span class="org-arrow">' + (sOpen ? '▾' : '▸') + '</span>' +
+      '<span class="org-label">' + esc(sc) + '</span>' +
+      '<span class="org-meta">' + clss.length + ' 个班 · ' + scN + ' 人</span></button>';
+    if (sOpen) {
+      html += '<div class="org-children">';
+      clss.forEach(function (cl) {
+        var arr = g[sc][cl].slice().sort(function (a, b) {
+          return String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+        });
+        var cOpen = !!ST.open[orgKeyCls(sc, cl, scope)];
+        html += '<div class="org-node org-class">' +
+          '<button type="button" class="org-head" data-org="c" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '" data-cl="' + esc(cl) + '">' +
+          '<span class="org-arrow">' + (cOpen ? '▾' : '▸') + '</span>' +
+          '<span class="org-label">' + esc(cl) + '</span>' +
+          '<span class="org-meta">' + arr.length + ' 人</span></button>';
+        if (cOpen) {
+          html += '<div class="org-children"><div class="scroll"><table>' +
+            '<thead><tr>' + thead + '</tr></thead><tbody>' +
+            arr.map(rowFn).join('') +
+            '</tbody></table></div></div>';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+/* 事件委托：绑定某个容器内的三级树展开/折叠。rerender 为重新绘制该树的回调。 */
+function bindOrgTree(containerSel, rerender) {
+  var root = $(containerSel);
+  if (!root) return;
+  root.onclick = function (e) {
+    var btn = e.target.closest ? e.target.closest('.org-head') : null;
+    if (!btn || !root.contains(btn)) return;
+    var sc = btn.getAttribute('data-sc'), cl = btn.getAttribute('data-cl');
+    var scope = btn.getAttribute('data-scope') || 'main';
+    var k = btn.getAttribute('data-org') === 's' ? orgKeySchool(sc, scope) : orgKeyCls(sc, cl, scope);
+    ST.open[k] = !ST.open[k];
+    rerender();
+  };
+}
+
+/* 名单加载失败时的可见提示（以前是静默空白，看起来像「学生都没了」） */
+function dataBanner() {
+  if (!DATA_ERR) return '';
+  return '<div class="card" style="border-color:var(--err)">' +
+    '<h2 style="color:var(--err);margin:0 0 6px">⚠ 学生信息未加载</h2>' +
+    '<p class="muted" style="margin:0 0 10px">' + esc(DATA_ERR) +
+    '常见原因：分享链接不完整、访问凭证过期或网络中断。数据仍在云端，恢复连接后会自动显示。</p>' +
+    '<div class="row"><button class="btn sm" id="bn-reconnect">重新连接</button>' +
+    '<button class="btn gray sm" id="bn-reload">重试加载</button></div></div>';
+}
+function bindBanner() {
+  var a = $('#bn-reconnect');
+  if (a) a.onclick = function () { if (window.wbReconnect) wbReconnect(); else location.reload(); };
+  var b = $('#bn-reload');
+  if (b) b.onclick = function () { loadAll(); };
+}
+
+/* ---------------- Tab ---------------- */
+$$('.tb').forEach(function (b) {
+  b.onclick = function () {
+    ST.tab = b.dataset.t;
+    $$('.tb').forEach(function (x) { x.classList.toggle('on', x === b); });
+    ['stu', 'kb', 'ed', 'ex', 'au'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
+    /* 每次切换 Tab 都重新拉取最新数据（学情/名单随学生作答实时变化） */
+    loadAll();
+  };
+});
+
+function render() {
+  if (ST.tab === 'stu') renderStu();
+  else if (ST.tab === 'kb') renderKb();
+  else if (ST.tab === 'ed') renderEd();
+  else if (ST.tab === 'ex') renderEx();
+  else renderAu();
+}
+
+/* ============ 做题量最少 TOP N（按班级 · 持续更新） ============ */
+var RANK = { top: 10, timer: null, busy: false, every: 30 };
+
+/* 按学生汇总累计答题数（sid -> 题量） */
+function totalsBySid(records) {
+  var m = {};
+  (records || []).forEach(function (r) {
+    var k = r.sid || (r.name + '@' + r.cls);
+    m[k] = (m[k] || 0) + (Number(r.total) || 0);
+  });
+  return m;
+}
+/* 最近作答时间（sid -> 时间戳） */
+function lastBySid(records) {
+  var m = {};
+  (records || []).forEach(function (r) {
+    var k = r.sid || (r.name + '@' + r.cls);
+    var t = new Date(r.done_at || 0).getTime() || 0;
+    if (!(m[k] >= t)) m[k] = t;
+  });
+  return m;
+}
+/* 取某班（空=全部）累计题量最少的 N 名学生；支持按学校过滤（已排序，未截断，供按班分组复用） */
+function rankList(cls, school) {
+  var tot = totalsBySid(ST.records), last = lastBySid(ST.records);
+  var arr = (ST.students || []).filter(function (s) {
+    return (!cls || s.cls === cls) && (!school || schoolOf(s) === school);
+  }).map(function (s) {
+    return { sid: s.sid, name: s.name, cls: s.cls || '', school: schoolOf(s), qs: tot[s.sid] || 0, last: last[s.sid] || 0 };
+  });
+  arr.sort(function (a, b) {
+    return (a.qs - b.qs) || (a.last - b.last) || String(a.name).localeCompare(String(b.name), 'zh');
+  });
+  return arr;
+}
+/* 单个学生的 TOP 榜行（与折叠树内嵌表格共用） */
+function rankRowHtml(x, i) {
+  var gap = GRADE_MIN_TOTAL - x.qs;
+  var badge = gap <= 0
+    ? '<span class="rate g">已达标</span>'
+    : '<span class="rate r">还差 ' + gap + ' 题</span>';
+  var rk = i < 3 ? '<span class="rate r">' + (i + 1) + '</span>' : (i + 1);
+  return '<tr data-r="' + esc(x.sid) + '"><td>' + rk + '</td>' +
+    '<td><b>' + esc(x.name) + '</b></td><td>' + esc(x.school) + '</td><td>' + esc(x.cls) + '</td>' +
+    '<td><b>' + x.qs + '</b></td><td>' + badge + '</td>' +
+    '<td>' + (x.last ? fmt(x.last) : '<span class="muted">从未作答</span>') + '</td>' +
+    '<td><button class="sm" data-rep="' + esc(x.sid) + '">查看报告</button></td></tr>';
+}
+/* 按 学校 → 班级 → 学生 三级折叠，展示「每班做题量最少 TOP N」。
+   复用 orgGroup / orgKeySchool / orgKeyCls / ST.open / .orgtree 样式，
+   但使用独立 scope（'rank'）使本树的展开状态与名单/总览/明细互不干扰。 */
+function rankOrgHtml(scope) {
+  scope = scope || 'rank';
+  var tot = totalsBySid(ST.records), last = lastBySid(ST.records);
+  var g = orgGroup(ST.students);
+  var schools = allSchools().filter(function (sc) { return !!g[sc]; });
+  Object.keys(g).forEach(function (sc) { if (schools.indexOf(sc) < 0) schools.push(sc); });
+  if (!schools.length) return '<p class="muted">暂无学生</p>';
+  var html = '<div class="orgtree">';
+  schools.forEach(function (sc) {
+    var clss = Object.keys(g[sc]);
+    clss.sort(function (a, b) {
+      var na = parseInt(String(a).replace(/\D/g, ''), 10), nb = parseInt(String(b).replace(/\D/g, ''), 10);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+      return String(a).localeCompare(String(b), 'zh-Hans-CN');
+    });
+    var sOpen = !!ST.open[orgKeySchool(sc, scope)];
+    html += '<div class="org-node org-school">' +
+      '<button type="button" class="org-head" data-org="s" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '">' +
+      '<span class="org-arrow">' + (sOpen ? '▾' : '▸') + '</span>' +
+      '<span class="org-label">' + esc(sc) + '</span>' +
+      '<span class="org-meta">' + clss.length + ' 个班</span></button>';
+    if (sOpen) {
+      html += '<div class="org-children">';
+      clss.forEach(function (cl) {
+        var all = g[sc][cl] || [];
+        /* 该班学生按题量升序排序，取最少 N 人 */
+        var arr = all.map(function (s) {
+          return { sid: s.sid, name: s.name, cls: s.cls || '', school: schoolOf(s), qs: tot[s.sid] || 0, last: last[s.sid] || 0 };
+        }).sort(function (a, b) {
+          return (a.qs - b.qs) || (a.last - b.last) || String(a.name).localeCompare(String(b.name), 'zh');
+        }).slice(0, RANK.top);
+        var cOpen = !!ST.open[orgKeyCls(sc, cl, scope)];
+        html += '<div class="org-node org-class">' +
+          '<button type="button" class="org-head" data-org="c" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '" data-cl="' + esc(cl) + '">' +
+          '<span class="org-arrow">' + (cOpen ? '▾' : '▸') + '</span>' +
+          '<span class="org-label">' + esc(cl) + '</span>' +
+          '<span class="org-meta">共 ' + all.length + ' 人 · 列出最少 ' + Math.min(RANK.top, all.length) + ' 人</span></button>';
+        if (cOpen) {
+          var thead = '<th>名次</th><th>姓名</th><th>学校</th><th>班级</th><th>累计题量</th><th>距 ' + GRADE_MIN_TOTAL + ' 题</th><th>最近作答</th><th>操作</th>';
+          html += '<div class="org-children"><div class="scroll"><table>' +
+            '<thead><tr>' + thead + '</tr></thead><tbody>' +
+            (arr.length ? arr.map(rankRowHtml).join('') : '<tr><td colspan="8" class="muted">该班暂无学生</td></tr>') +
+            '</tbody></table></div></div>';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+/* ============ 通用「学校 → 班级 → 模块目录 → 内容」折叠树 ============
+   用于学情看板里需要「按学校展开班级、按班级展开各模块/模拟卷」的场景。
+   与 orgTreeHtml 的区别：班级展开后不是直接一张学生表，而是再往下分「模块目录」，
+   每个模块（如「答题准确率榜」「模拟卷一」）各自是一个可点开的标题，点开才渲染内容。
+   展开状态存 ST.open，key 分别为：
+     scope|s|学校   （学校层）
+     scope|c|学校|班级  （班级层）
+     scope|m|学校|班级|模块key  （模块层）
+   复用 .orgtree/.org-node/.org-head/.org-arrow/.org-label/.org-meta 样式。 */
+function orgModuleKey(sc, cl, modKey, scope) { return scope + '|m|' + sc + '|' + cl + '|' + modKey; }
+function orgModuleTreeHtml(scope, stus, moduleDefs, emptyText) {
+  scope = scope || 'main';
+  var g = orgGroup(stus);
+  var schools = allSchools().filter(function (sc) { return !!g[sc]; });
+  Object.keys(g).forEach(function (sc) { if (schools.indexOf(sc) < 0) schools.push(sc); });
+  if (!schools.length) return '<p class="muted">' + esc(emptyText || '暂无数据') + '</p>';
+  var html = '<div class="orgtree">';
+  schools.forEach(function (sc) {
+    var clss = Object.keys(g[sc]);
+    clss.sort(function (a, b) {
+      var na = parseInt(String(a).replace(/\D/g, ''), 10), nb = parseInt(String(b).replace(/\D/g, ''), 10);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+      return String(a).localeCompare(String(b), 'zh-Hans-CN');
+    });
+    var sOpen = !!ST.open[orgKeySchool(sc, scope)];
+    html += '<div class="org-node org-school">' +
+      '<button type="button" class="org-head" data-org="s" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '">' +
+      '<span class="org-arrow">' + (sOpen ? '▾' : '▸') + '</span>' +
+      '<span class="org-label">' + esc(sc) + '</span>' +
+      '<span class="org-meta">' + clss.length + ' 个班</span></button>';
+    if (sOpen) {
+      html += '<div class="org-children">';
+      clss.forEach(function (cl) {
+        var clsStus = g[sc][cl] || [];
+        var cOpen = !!ST.open[orgKeyCls(sc, cl, scope)];
+        html += '<div class="org-node org-class">' +
+          '<button type="button" class="org-head" data-org="c" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '" data-cl="' + esc(cl) + '">' +
+          '<span class="org-arrow">' + (cOpen ? '▾' : '▸') + '</span>' +
+          '<span class="org-label">' + esc(cl) + '</span>' +
+          '<span class="org-meta">' + clsStus.length + ' 人 · ' + moduleDefs.length + ' 项</span></button>';
+        if (cOpen) {
+          html += '<div class="org-children">';
+          moduleDefs.forEach(function (md) {
+            var mKey = md.key;
+            var mOpen = !!ST.open[orgModuleKey(sc, cl, mKey, scope)];
+            html += '<div class="org-node org-module">' +
+              '<button type="button" class="org-head" data-org="m" data-scope="' + esc(scope) + '" data-sc="' + esc(sc) + '" data-cl="' + esc(cl) + '" data-mod="' + esc(mKey) + '">' +
+              '<span class="org-arrow">' + (mOpen ? '▾' : '▸') + '</span>' +
+              '<span class="org-label">' + esc(md.title) + '</span>' +
+              '<span class="org-meta">' + esc(md.meta ? md.meta(clsStus, sc, cl) : '') + '</span></button>';
+            if (mOpen) {
+              html += '<div class="org-children">' + (md.render ? md.render(clsStus, sc, cl) : '') + '</div>';
+            }
+            html += '</div>';
+          });
+          html += '</div>';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+/* 事件委托：绑定「学校/班级/模块」三级折叠。与 bindOrgTree 兼容，额外处理 data-org="m"。 */
+function bindOrgModuleTree(containerSel, rerender) {
+  var root = $(containerSel);
+  if (!root) return;
+  root.onclick = function (e) {
+    var btn = e.target.closest ? e.target.closest('.org-head') : null;
+    if (!btn || !root.contains(btn)) return;
+    var sc = btn.getAttribute('data-sc'), cl = btn.getAttribute('data-cl');
+    var scope = btn.getAttribute('data-scope') || 'main';
+    var org = btn.getAttribute('data-org');
+    var k;
+    if (org === 's') k = orgKeySchool(sc, scope);
+    else if (org === 'c') k = orgKeyCls(sc, cl, scope);
+    else if (org === 'm') k = orgModuleKey(sc, cl, btn.getAttribute('data-mod'), scope);
+    else return;
+    ST.open[k] = !ST.open[k];
+    rerender();
+  };
+}
+
+/* ============ 学情看板 · 单班模块内容（供 orgModuleTreeHtml 调用） ============
+   每个函数只渲染「一个学校的一个班级」下的某模块内容，返回 HTML 片段，
+   不含外层卡片边框（由折叠树的 .org-children 容器承载）。 */
+
+/* 单班 · 答题准确率榜：班内按准确率从高到低，未开始的排最后 */
+function accuracyClassHtml(stus, bySid, sc, cl) {
+  var rows = (stus || []).filter(function (s) { return s.cls === cl; }).map(function (s) {
+    var k = ovKey(s);
+    var b = bySid[k];
+    var qs = b ? (b.qs || 0) : 0, ok = b ? (b.ok || 0) : 0;
+    var acc = qs ? pct(ok, qs) : -1;
+    return { s: s, qs: qs, ok: ok, acc: acc, n: b ? (b.n || 0) : 0 };
+  }).sort(function (a, b) {
+    if (a.acc < 0 && b.acc < 0) return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+    if (a.acc < 0) return 1;
+    if (b.acc < 0) return -1;
+    if (b.acc !== a.acc) return b.acc - a.acc;
+    if (b.qs !== a.qs) return b.qs - a.qs;
+    return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+  });
+  var done = rows.filter(function (r) { return r.acc >= 0; }).length;
+  var body = rows.map(function (r, i) {
+    var rank = (r.acc >= 0 && i < 3) ? '<span class="rate ' + (i === 0 ? 'g' : i === 1 ? 'y' : 'r') + '">' + (i + 1) + '</span>' : (r.acc >= 0 ? (i + 1) : '—');
+    var accCell = r.acc >= 0
+      ? '<div style="display:flex;align-items:center;gap:8px"><span class="rate ' + rate(r.acc) + '">' + r.acc + '%</span>' +
+        '<div style="flex:1;min-width:60px;height:6px;border-radius:3px;background:var(--line);overflow:hidden">' +
+        '<div style="height:100%;width:' + r.acc + '%;background:var(--' + (r.acc >= 80 ? 'ok' : r.acc >= 60 ? 'warn' : 'err') + ');border-radius:3px"></div></div></div>'
+      : '<span class="muted">未开始</span>';
+    return '<tr><td>' + rank + '</td><td><b>' + esc(r.s.name) + '</b></td>' +
+      '<td>' + (r.acc >= 0 ? r.ok : '—') + '</td><td>' + (r.acc >= 0 ? r.qs : '—') + '</td>' +
+      '<td>' + accCell + '</td><td>' + (r.acc >= 0 ? r.n : '—') + '</td></tr>';
+  }).join('');
+  return '<p class="tiny" style="margin:2px 0 8px">共 ' + rows.length + ' 人 · 已作答 ' + done + ' 人。准确率 = 答对题数 ÷ 总题数（练习 + 模考全部作答），从高到低排列。</p>' +
+    '<div class="scroll"><table><thead><tr>' +
+    '<th>排名</th><th>姓名</th><th>答对题数</th><th>总题数</th><th>准确率</th><th>练习场次</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
+/* 单班 · 重点帮扶名单（后十名，按准确率从低到高，排除任一次模考达标者） */
+function helpClassHtml(stus, bySid, examRecs, sc, cl) {
+  var everPass = {};
+  (examRecs || []).forEach(function (r) {
+    if (!GRADING.scored(r)) return;
+    if (GRADING.verdict(r) !== 'pass') return;
+    everPass[r.sid || (r.name + '@' + (r.cls || ''))] = true;
+  });
+  var candidates = (stus || []).filter(function (s) { return s.cls === cl; }).map(function (s) {
+    var k = ovKey(s);
+    var b = bySid[k];
+    var qs = b ? (b.qs || 0) : 0, ok = b ? (b.ok || 0) : 0;
+    var acc = qs ? pct(ok, qs) : -1;
+    return { s: s, qs: qs, ok: ok, acc: acc, n: b ? (b.n || 0) : 0, everPass: !!everPass[k] };
+  });
+  var included = candidates.filter(function (c) { return !c.everPass; });
+  var excludedCnt = candidates.length - included.length;
+  included.sort(function (a, b) {
+    if (a.acc < 0 && b.acc < 0) return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+    if (a.acc < 0) return -1;
+    if (b.acc < 0) return 1;
+    if (a.acc !== b.acc) return a.acc - b.acc;
+    if (a.qs !== b.qs) return a.qs - b.qs;
+    return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+  });
+  var top10 = included.slice(0, 10);
+  var head = '<p class="tiny" style="margin:2px 0 8px">按答题准确率从低到高取该班最后 10 人；' +
+    '已排除 ' + excludedCnt + ' 名「模考已达标」学生。凡任一次模考达到卷面 ' +
+    (GRADING.PASS_RATIO * 100) + '% 的学生不纳入。</p>';
+  if (!top10.length) return head + '<p class="muted">该班暂无需要帮扶的学生。</p>';
+  var body = top10.map(function (c, i) {
+    var accCell = c.acc >= 0 ? '<span class="rate r">' + c.acc + '%</span>' : '<span class="muted">未开始</span>';
+    return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(c.s.name) + '</b></td>' +
+      '<td>' + (c.acc >= 0 ? c.ok : '—') + '</td><td>' + (c.acc >= 0 ? c.qs : '—') + '</td>' +
+      '<td>' + accCell + '</td><td>' + (c.acc >= 0 ? c.n : '—') + '</td>' +
+      '<td class="tiny">' + (c.everPass ? '已达标' : '—') + '</td></tr>';
+  }).join('');
+  return head + '<div class="scroll"><table><thead><tr>' +
+    '<th>序</th><th>姓名</th><th>答对题数</th><th>总题数</th><th>答题准确率</th><th>练习场次</th><th>最近模考</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
+/* 单班 · 做题量最少 TOP10：该班累计答题总数最少的 10 人，升序排列 */
+function rankClassHtml(sc, cl) {
+  var tot = totalsBySid(ST.records), last = lastBySid(ST.records);
+  var arr = (ST.students || []).filter(function (s) {
+    return s.cls === cl && schoolOf(s) === sc;
+  }).map(function (s) {
+    return { sid: s.sid, name: s.name, cls: s.cls || '', school: schoolOf(s), qs: tot[s.sid] || 0, last: last[s.sid] || 0 };
+  }).sort(function (a, b) {
+    return (a.qs - b.qs) || (a.last - b.last) || String(a.name).localeCompare(String(b.name), 'zh');
+  }).slice(0, RANK.top);
+  if (!arr.length) return '<p class="muted">该班暂无学生。</p>';
+  var body = arr.map(function (x, i) {
+    var gap = GRADE_MIN_TOTAL - x.qs;
+    var badge = gap <= 0 ? '<span class="rate g">已达标</span>' : '<span class="rate r">还差 ' + gap + ' 题</span>';
+    var rk = i < 3 ? '<span class="rate r">' + (i + 1) + '</span>' : (i + 1);
+    return '<tr data-r="' + esc(x.sid) + '"><td>' + rk + '</td>' +
+      '<td><b>' + esc(x.name) + '</b></td><td>' + esc(x.school) + '</td><td>' + esc(x.cls) + '</td>' +
+      '<td><b>' + x.qs + '</b></td><td>' + badge + '</td>' +
+      '<td>' + (x.last ? fmt(x.last) : '<span class="muted">从未作答</span>') + '</td>' +
+      '<td><button class="sm" data-rep="' + esc(x.sid) + '">查看报告</button></td></tr>';
+  }).join('');
+  return '<p class="tiny" style="margin:2px 0 8px">该班累计答题总数最少的 ' + arr.length + ' 人（升序，从未作答者最前）。达标线 ' + GRADE_MIN_TOTAL + ' 题。</p>' +
+    '<div class="scroll"><table><thead><tr>' +
+    '<th>名次</th><th>姓名</th><th>学校</th><th>班级</th><th>累计题量</th><th>距 ' + GRADE_MIN_TOTAL + ' 题</th><th>最近作答</th><th>操作</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
+/* 单班 · 模拟卷成绩：该班在每套模考下的 合格/不合格/未参加 三类统计 */
+function examClassBoardHtml(scRecs, scStus, sc, cl) {
+  var papers = examPaperList(scRecs);
+  if (!papers.length) return '<p class="muted">该班暂无模考 / 统考成绩记录。</p>';
+  var stus = scStus.filter(function (s) { return s.cls === cl; });
+  var html = '';
+  papers.forEach(function (paper) {
+    var latest = latestByPaper(scRecs, paper);
+    var pass = [], fail = [], absent = [];
+    stus.forEach(function (s) {
+      var k = s.sid || (s.name + '@' + (s.cls || ''));
+      var hit = latest[k];
+      if (!hit) { absent.push({ s: s, r: null }); return; }
+      var v = GRADING.verdict(hit.r);
+      if (v === 'pass') pass.push({ s: s, r: hit.r });
+      else if (v === 'fail') fail.push({ s: s, r: hit.r });
+      else absent.push({ s: s, r: null });
+    });
+    var joined = pass.length + fail.length;
+    var rate = joined ? Math.round(pass.length / joined * 100) : 0;
+    html += '<div style="border:1px solid var(--line);border-radius:var(--ios-r-md);padding:10px 12px;margin-bottom:10px;background:var(--bg)">' +
+      '<div class="row" style="justify-content:space-between;margin-bottom:6px">' +
+      '<b>' + esc(examPaperShort(paper)) + ' <span class="tiny" style="font-weight:400">（' + esc(paper) + '）</span></b>' +
+      '<span class="rate ' + (rate >= 60 ? 'g' : (rate >= 40 ? 'y' : 'r')) + '">合格率 ' + rate + '%</span></div>' +
+      '<div class="kpis" style="grid-template-columns:repeat(3,1fr)">' +
+      '<div class="kpi"><b style="color:var(--ok)">' + pass.length + '</b><span>合格</span></div>' +
+      '<div class="kpi"><b style="color:var(--err)">' + fail.length + '</b><span>不合格</span></div>' +
+      '<div class="kpi"><b style="color:var(--ink2)">' + absent.length + '</b><span>未参加</span></div></div>' +
+      '<button class="btn gray sm" style="margin-top:8px" onclick="toggleExamDetail(\'edm-' + esc(cl) + '-' + esc(examPaperShort(paper)) + '\')">展开名单</button>' +
+      '<div id="edm-' + esc(cl) + '-' + esc(examPaperShort(paper)) + '" class="hidden" style="margin-top:8px">' +
+      examClassDetail({ pass: pass, fail: fail, absent: absent }) + '</div></div>';
+  });
+  return html;
+}
+
+/* 组装学情看板的「学校→班级→模块目录」折叠树 */
+function kbModulesTreeHtml(stus, bySid, examRecs, recs) {
+  var scStus = KB.school ? ST.students.filter(function (s) { return schoolOf(s) === KB.school; }) : ST.students;
+  var scRecs = ST.records.filter(function (r) {
+    return !KB.school || schoolOf(studentOf(r)) === KB.school;
+  });
+  var moduleDefs = [
+    { key: 'acc', title: '答题准确率榜', meta: function (clsStus) { var d = clsStus.filter(function (s) { var b = bySid[ovKey(s)]; return b && b.qs; }).length; return '已作答 ' + d + ' 人'; }, render: function (clsStus, sc, cl) { return accuracyClassHtml(scStus, bySid, sc, cl); } },
+    { key: 'help', title: '重点帮扶名单（后十名）', meta: function () { return '准确率最低 10 人'; }, render: function (clsStus, sc, cl) { return helpClassHtml(scStus, bySid, examRecs, sc, cl); } },
+    { key: 'rank', title: '做题量最少 TOP 10', meta: function () { return '题量最少 10 人'; }, render: function (clsStus, sc, cl) { return rankClassHtml(sc, cl); } },
+    { key: 'exam', title: '模拟卷成绩', meta: function () { return '按模考类型'; }, render: function (clsStus, sc, cl) { return examClassBoardHtml(scRecs, scStus, sc, cl); } }
+  ];
+  return orgModuleTreeHtml('kb', scStus, moduleDefs, '暂无学生');
+}
+function bindKbModules() {
+  function redraw() {
+    var box = $('#kb-modules');
+    if (!box) return;
+    box.innerHTML = kbModulesTreeHtml(KB._stus, KB._bySid, KB._examRecs, ST.records);
+    bindOrgModuleTree('#kb-modules', redraw);
+    /* 重新绑定行点击：查看报告 */
+    Array.prototype.forEach.call(box.querySelectorAll('tr[data-r]'), function (tr) {
+      tr.onclick = function () { openReport(tr.dataset.r); };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rep]'), function (b) {
+      b.onclick = function (e) { e.stopPropagation(); openReport(b.dataset.rep); };
+    });
+  }
+  bindOrgModuleTree('#kb-modules', redraw);
+}
+
+function hhmmss() {
+  var d = new Date();
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+}
+/* 只刷新排行榜折叠树，不动页面其他部分（不打断搜索框/滚动位置）。
+   展开状态存 ST.open['rank|…']，刷新后保留用户已展开的学校/班级。 */
+function renderRankInto() {
+  var box = document.getElementById('rankOrgStu');
+  if (!box) return;
+  box.innerHTML = rankOrgHtml('rank');
+  bindOrgTree('#rankOrgStu', renderRankInto);
+  var at = document.getElementById('rankAtStu');
+  if (at) at.textContent = '更新于 ' + hhmmss() + ' · 每 ' + RANK.every + ' 秒自动刷新';
+  Array.prototype.forEach.call(box.querySelectorAll('tr[data-r]'), function (tr) {
+    tr.onclick = function () { openReport(tr.dataset.r); };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-rep]'), function (b) {
+    b.onclick = function (e) { e.stopPropagation(); openReport(b.dataset.rep); };
+  });
+}
+/* 重新拉取作答记录（复用分页拉全量，避免 1000 行上限截断），只更新数据不改界面。
+   任何异常都必须吞掉并返回 false，否则「立即刷新」按钮会永久变灰、定时器每 30 秒抛错。 */
+function refreshRecords() {
+  if (RANK.busy) return Promise.resolve(false);
+  var p;
+  try {
+    if (typeof fetchAllRecords !== 'function') return Promise.resolve(false);
+    p = fetchAllRecords();
+  } catch (e) { return Promise.resolve(false); }
+  RANK.busy = true;
+  return Promise.resolve(p).then(function (list) {
+    list = list || [];
+    var clsOf = {};
+    (ST.students || []).forEach(function (s) { if (s.sid) clsOf[s.sid] = s.cls || ''; });
+    list.forEach(function (r) { if (!r.cls && r.sid && clsOf[r.sid]) r.cls = clsOf[r.sid]; });
+    ST.records = list;
+    ST.lastSync = Date.now();
+    var sub = $('#hd-sub');
+    if (sub) sub.textContent = '共 ' + ST.students.length + ' 名学生 · ' + ST.records.length + ' 条作答记录';
+    return true;
+  }).catch(function () { return false; }).then(function (ok) { RANK.busy = false; return ok; });
+}
+function startRankAuto() {
+  if (RANK.timer) clearInterval(RANK.timer);
+  RANK.timer = setInterval(function () {
+    try {
+      if (ST.tab !== 'stu' || document.hidden) return;   /* 不在名单页/后台时不请求 */
+      refreshRecords().then(function (ok) { if (ok) renderRankInto(); });
+    } catch (e) { /* 自动刷新失败静默，不影响页面 */ }
+  }, RANK.every * 1000);
+}
+
+/* ============ Tab1 学生名单 ============ */
+/* 学生名单树的单行：保留原有列（累计题量/达标/模考/操作） */
+function stuOrgHtml(stus, examLatest, totBy) {
+  var thead = '<th>姓名</th><th>累计题量</th><th>达标（' + GRADE_MIN_TOTAL + ' 题）</th><th>最近模考 / 合格情况</th><th>操作</th>';
+  return orgTreeHtml(stus, thead, function (s) {
+    var hit = examLatest[ovKey(s)];
+    var v = hit ? GRADING.verdict(hit.r) : null;
+    var tag = v === 'pass' ? '<span class="rate g">合格</span>' :
+      (v === 'fail' ? '<span class="rate r">不合格</span>' : '<span class="rate">未参加</span>');
+    var sum = hit ? (tag + ' <span class="tiny">' + esc(GRADING.scoreText(hit.r)) + ' · ' + fmt(hit.r.done_at) + '</span>') : tag;
+    var qs = totBy[s.sid] || 0;
+    var gap = GRADE_MIN_TOTAL - qs;
+    var okTag = gap <= 0 ? '<span class="rate g">已达标</span>' : '<span class="rate r">还差 ' + gap + ' 题</span>';
+    return '<tr data-sid="' + esc(s.sid) + '"><td><b>' + esc(s.name) + '</b></td>' +
+      '<td><b>' + qs + '</b></td><td>' + okTag + '</td>' +
+      '<td>' + sum + '</td>' +
+      '<td><button class="sm" data-reset="' + esc(s.sid) + '">重置密码</button> <button class="sm danger" data-del="' + esc(s.sid) + '">删除</button></td></tr>';
+  }, '暂无学生（名单未加载时请点上方「重新连接」）', 'stu');
+}
+
+function renderStu() {
+  var list = ST.students.filter(function (s) {
+    return (!ST.cls || s.cls === ST.cls) && (!ST.school || schoolOf(s) === ST.school);
+  });
+  var kw = ($('#stu-kw') && $('#stu-kw').value || '').trim();
+  if (kw) {
+    list = list.filter(function (s) { return s.name.indexOf(kw) >= 0; });
+    /* 搜索时自动展开命中学生所在的学校与班级，让结果立即可见 */
+    list.forEach(function (s) {
+      ST.open[orgKeySchool(schoolOf(s), 'stu')] = true;
+      ST.open[orgKeyCls(schoolOf(s), s.cls || '未分班', 'stu')] = true;
+    });
+  }
+  var schoolStat = {};
+  ST.students.forEach(function (s) { var sc = schoolOf(s); schoolStat[sc] = (schoolStat[sc] || 0) + 1; });
+  var statTxt = Object.keys(schoolStat).map(function (sc) { return sc + ' ' + schoolStat[sc] + ' 人'; }).join(' · ');
+  var examLatest = examLatestMap(ST.records);
+  var totBy = totalsBySid(ST.records);
+  var classTotal = list.reduce(function (a, s) { return a + (totBy[s.sid] || 0); }, 0);
+
+  $('#pane-stu').innerHTML =
+    dataBanner() +
+    /* 做题量最少 TOP10：按 学校→班级→学生 逐级折叠，每班各列最少 10 人，持续更新 */
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+    '<h2 style="margin:0">⚠️ 做题量最少 TOP 10（每班各列 · 需督促）</h2>' +
+    '<div class="row"><span class="tiny muted" id="rankAtStu">更新于 ' + hhmmss() + ' · 每 ' + RANK.every + ' 秒自动刷新</span>' +
+    '<button class="btn gray sm" id="rank-refresh">立即刷新</button></div></div>' +
+    '<p class="tiny" style="margin:8px 0 10px">每个班级单独统计做题总数最少的 10 名学生，按累计答题数升序排列（从未作答者最前）。默认全部折叠，点击学校、班级逐级展开。达标线 ' + GRADE_MIN_TOTAL + ' 题。</p>' +
+    '<div id="rankOrgStu">' + rankOrgHtml('rank') + '</div></div>' +
+    /* 学生名单：严格按 学校 → 班级 → 学生 逐级折叠展开 */
+    '<div class="card"><div class="row" style="justify-content:space-between">' +
+    '<h2 style="margin:0">学生名单（' + ST.students.length + ' 人）</h2>' +
+    '<div class="row"><input id="stu-kw" placeholder="搜索姓名" style="width:150px" value="' + esc(kw) + '"></div></div>' +
+    '<p class="tiny" style="margin:8px 0 10px">先点学校，再点班级，最后查看该班学生。搜索姓名可直接跨班级查找。</p>' +
+    '<div id="stu-org">' + stuOrgHtml(list, examLatest, totBy) + '</div>' +
+    '<p class="tiny" style="margin-top:8px">共 ' + list.length + ' 人 · 累计题量 ' + classTotal + ' 题。点击某一行可查看该学生的学情报告。</p></div>' +
+
+    '<div class="card"><h2>新增学生</h2>' +
+    '<div class="row"><input id="ns-name" placeholder="姓名" style="width:140px">' +
+    '<select id="ns-school">' + allSchools().map(function (sc) { return '<option>' + esc(sc) + '</option>'; }).join('') + '</select>' +
+    '<select id="ns-cls"></select>' +
+    '<button class="btn" id="ns-go">添加</button><span id="ns-msg" class="ok"></span></div>' +
+    '<p class="tiny" style="margin:8px 0 0">' + statTxt + ' · 合计 ' + ST.students.length + ' 人</p></div>' +
+
+    '<div class="card"><h2>批量导入</h2>' +
+    '<textarea id="bi-txt" rows="5" placeholder="每行一个姓名，或「姓名,班级」/「姓名 班级」。例：\n张三,九年级215班\n李四 2402班" style="width:100%"></textarea>' +
+    '<div class="row" style="margin-top:8px">' +
+    '<select id="bi-school">' + allSchools().map(function (sc) { return '<option>' + esc(sc) + '</option>'; }).join('') + '</select>' +
+    '<select id="bi-cls"><option value="">按文本中的班级</option></select>' +
+    '<input type="file" id="bi-file" accept=".csv,.txt" style="font-size:13px">' +
+    '<button class="btn" id="bi-prev">解析预览</button>' +
+    '<button class="btn" id="bi-go">确认导入</button><span id="bi-msg" class="muted"></span></div>' +
+    '<div id="bi-list" class="tiny" style="margin-top:8px"></div></div>';
+
+  $('#stu-kw').oninput = function () { renderStu(); setTimeout(function () { var e = $('#stu-kw'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }, 0); };
+  /* 三级树展开/折叠 */
+  bindOrgTree('#stu-org', renderStu);
+  /* TOP10 榜也改为按班级折叠树，展开状态独立（scope='rank'），无需学校/班级筛选器 */
+
+  /* 新增/批量导入：班级下拉随学校联动 */
+  function fillClsOptions(sel, school) {
+    sel.innerHTML = allClasses(school).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
+  }
+  var nsSchool = $('#ns-school'), nsCls = $('#ns-cls');
+  fillClsOptions(nsCls, nsSchool.value);
+  nsSchool.onchange = function () { fillClsOptions(nsCls, nsSchool.value); };
+  var biSchool = $('#bi-school'), biCls = $('#bi-cls');
+  biCls.innerHTML = '<option value="">按文本中的班级</option>' + allClasses(biSchool.value).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
+  biSchool.onchange = function () { biCls.innerHTML = '<option value="">按文本中的班级</option>' + allClasses(biSchool.value).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join(''); };
+
+  renderRankInto();
+  startRankAuto();
+  var rb = $('#rank-refresh');
+  if (rb) rb.onclick = function () {
+    rb.disabled = true;
+    refreshRecords().then(function (ok) {
+      rb.disabled = false;
+      renderRankInto();
+      toast(ok ? '已刷新排行榜' : '刷新失败，请检查网络');
+    });
+  };
+  $$('[data-reset]').forEach(function (b) {
+    b.onclick = function (e) {
+      e.stopPropagation();
+      if (!confirm('确定将该学生密码重置为初始密码 12345678？该生下次登录须重新修改密码。')) return;
+      DB.resetPassword(b.dataset.reset).then(function (ok) {
+        toast(ok ? '已重置为初始密码 12345678' : '重置失败，请重试');
+      });
+    };
+  });
+  $$('[data-del]').forEach(function (b) {
+    b.onclick = function (e) {
+      e.stopPropagation();
+      if (!confirm('确定删除该学生？')) return;
+      DB.delStudent(b.dataset.del).then(function () { loadAll(); });
+    };
+  });
+  $$('#pane-stu tbody tr[data-sid]').forEach(function (tr) {
+    tr.onclick = function () { openReport(tr.dataset.sid); };
+  });
+  bindBanner();
+
+  $('#ns-go').onclick = function () {
+    var n = $('#ns-name').value.trim(), c = $('#ns-cls').value, sc = $('#ns-school').value;
+    if (!n) { $('#ns-msg').textContent = '请输入姓名'; $('#ns-msg').className = 'err'; return; }
+    DB.addStudent(n, c, sc).then(function (r) {
+      $('#ns-name').value = '';
+      $('#ns-msg').textContent = r ? '已添加：' + n : '添加失败';
+      $('#ns-msg').className = r ? 'ok' : 'err';
+      loadAll();
+    });
+  };
+
+  var parsed = [];
+  function parse() {
+    var t = $('#bi-txt').value, def = $('#bi-cls').value, sc = $('#bi-school').value;
+    parsed = t.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      var m = l.split(/[,，\t ]+/).filter(Boolean);
+      if (m.length >= 2 && /班$/.test(m[1])) return { name: m[0], cls: m[1], school: sc };
+      if (m.length >= 2 && /班$/.test(m[m.length - 1])) return { name: m[0], cls: m[m.length - 1], school: sc };
+      return { name: m[0], cls: def || allClasses(sc)[0] || '', school: sc };
+    }).filter(function (x) { return x.name; });
+    $('#bi-list').innerHTML = '识别到 ' + parsed.length + ' 人：' + esc(parsed.slice(0, 20).map(function (x) { return x.name + '(' + x.school + '/' + x.cls + ')'; }).join('、')) + (parsed.length > 20 ? ' …' : '');
+  }
+  $('#bi-prev').onclick = parse;
+  $('#bi-file').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { $('#bi-txt').value = String(r.result || ''); parse(); };
+    r.readAsText(f, 'UTF-8');
+  };
+  $('#bi-go').onclick = function () {
+    if (!parsed.length) parse();
+    if (!parsed.length) { $('#bi-msg').textContent = '没有可导入的数据'; return; }
+    if (!confirm('确认导入 ' + parsed.length + ' 名学生？')) return;
+    DB.addStudents(parsed).then(function (n) {
+      $('#bi-msg').textContent = '成功导入 ' + n + ' 人';
+      $('#bi-txt').value = ''; parsed = []; loadAll();
+    });
+  };
+}
+
+/* ============ Tab2 学情看板 ============ */
+var KB = { school: '', cls: '' };
+
+/* -------- 学生学情总览：以云端名单为准，每个学生都有一行 --------
+   以前教师端只在「学生明细」里列出「有作答记录」的人，且正确率满 300 题
+   才显示，很多学生看起来像「没有信息」。这里把名单、练习、正确率、
+   最近模考成绩与合格判定、最近活跃、疑似秒答合并为一张总表。 */
+var OV = { rows: [], kw: '' };
+function ovKey(s) { return s.sid || (s.name + '@' + (s.cls || '')); }
+function examLatestMap(recs) {
+  if (!window.GRADING) return {};
+  return GRADING.latestByStudent((recs || []).filter(function (r) { return GRADING.scored(r); }));
+}
+function buildOverview(stus, bySid, examLatest, fastBy) {
+  OV.rows = (stus || []).map(function (s) {
+    var k = ovKey(s);
+    var b = bySid[k] || { n: 0, qs: 0, ok: 0, exams: 0, last: 0 };
+    var hit = examLatest[k];
+    var f = fastBy[k];
+    return {
+      key: k, name: s.name || '—', cls: s.cls || '', school: schoolOf(s),
+      n: b.n, qs: b.qs, ok: b.ok, exams: b.exams, last: b.last,
+      score: hit ? GRADING.scoreText(hit.r) : '',
+      paper: hit ? (hit.r.paper || '') : '',
+      v: hit ? GRADING.verdict(hit.r) : null,
+      fast: f ? f.n : 0
+    };
+  }).sort(function (a, b) {
+    return String(a.cls).localeCompare(String(b.cls), 'zh-Hans-CN') ||
+      String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+  });
+  return OV.rows;
+}
+function ovRowHtml(r) {
+  var tag = r.v === 'pass' ? '<span class="rate g">合格</span>' :
+    (r.v === 'fail' ? '<span class="rate r">不合格</span>' : '<span class="rate">未参加</span>');
+  return '<tr><td><b>' + esc(r.name) + '</b></td>' +
+    '<td>' + (r.n || '—') + '</td><td>' + (r.qs || '—') + '</td>' +
+    '<td>' + (r.qs ? gradeRateHtml(r.ok, r.qs) : '—') + '</td>' +
+    '<td>' + (r.score ? esc(r.score) + '<div class="tiny">' + esc(r.paper) + '</div>' : '—') + '</td>' +
+    '<td>' + tag + '</td><td>' + (r.exams || '—') + '</td>' +
+    '<td>' + (r.last ? fmt(r.last) : '未开始') + '</td>' +
+    '<td>' + (r.fast ? '<span class="rate r">' + r.fast + ' 场</span>' : '—') + '</td></tr>';
+}
+function overviewBody() {
+  var kw = String(OV.kw || '').trim();
+  var rows = OV.rows.filter(function (r) { return !kw || String(r.name).indexOf(kw) >= 0; });
+  if (!rows.length) return '<p class="muted">没有匹配的学生；名单为空时请先点上方「重新连接」。</p>';
+  var thead = '<th>姓名</th><th>练习场次</th><th>累计题量</th><th>正确率</th>' +
+    '<th>最近模考成绩</th><th>合格判定</th><th>模考次数</th><th>最近活跃</th><th>疑似秒答</th>';
+  /* 搜索时自动展开命中行所在的学校/班级 */
+  if (kw) rows.forEach(function (r) {
+    ST.open[orgKeySchool(r.school, 'ov')] = true;
+    ST.open[orgKeyCls(r.school, r.cls || '未分班', 'ov')] = true;
+  });
+  /* OV.rows 是 {name,cls,school,...} 结构，orgTreeHtml 需要 schoolOf() 可取 school 字段 */
+  return orgTreeHtml(rows.map(function (r) {
+    return { sid: r.key, name: r.name, cls: r.cls, school: r.school, _ov: r };
+  }), thead, function (s) { return ovRowHtml(s._ov); }, '没有匹配的学生', 'ov');
+}
+function overviewCardHtml() {
+  /* 按学校统计人数（动态，兼容赤马/社港等任意学校） */
+  var schoolStat = {};
+  OV.rows.forEach(function (r) { schoolStat[r.school || '未分学校'] = (schoolStat[r.school || '未分学校'] || 0) + 1; });
+  var statTxt = Object.keys(schoolStat).map(function (sc) { return sc + ' ' + schoolStat[sc] + ' 人'; }).join(' · ');
+  var done = OV.rows.filter(function (r) { return r.n; }).length;
+  return '<div class="card"><div class="row" style="justify-content:space-between">' +
+    '<h2 style="margin:0">学生学情总览（名单中每人一行）</h2>' +
+    '<div class="row"><span class="tiny">' + (statTxt || '共 ' + OV.rows.length + ' 人') + ' · 有记录 ' + done + ' 人</span>' +
+    '<input id="ov-kw" placeholder="搜索姓名" style="width:130px" value="' + esc(OV.kw) + '"></div></div>' +
+    '<p class="tiny" style="margin:8px 0 10px">以云端学生名单为准，没做过题的学生也列在表里（显示「未开始」）。' +
+    '合格线为卷面满分的 ' + (GRADING.PASS_RATIO * 100) + '%（' + GRADING.DEFAULT_FULL + ' 分卷 → ' +
+    (GRADING.DEFAULT_FULL * GRADING.PASS_RATIO) + ' 分）；自由练习不参与合格判定。' +
+    '切换上方「学校 / 班级」可按学校、班级逐级筛选。</p>' +
+    '<div id="ov-body">' + overviewBody() + '</div></div>';
+}
+function refreshOverviewBody() {
+  var box = $('#ov-body');
+  if (!box) return;
+  box.innerHTML = overviewBody();
+  bindOrgTree('#ov-body', refreshOverviewBody);
+}
+function bindOverview() {
+  var e = $('#ov-kw');
+  if (!e) return;
+  bindOrgTree('#ov-body', refreshOverviewBody);
+  e.oninput = function () {
+    OV.kw = e.value;
+    refreshOverviewBody();
+  };
+}
+
+/* ============ 学生总答题准确率榜（按班级分块、班内按准确率降序） ============
+   准确率口径：该生练习 + 模考全部作答的「答对题数 ÷ 总题数」（按每次作答直接算）。
+   以名单为准，没做过题的学生也列出来显示「未开始」。 */
+function accuracyRankHtml(stus, bySid) {
+  var classes = KB.cls ? [KB.cls] : classesFrom(stus);
+  var body = classes.map(function (cls) {
+    var rows = (stus || []).filter(function (s) { return s.cls === cls; }).map(function (s) {
+      var k = ovKey(s);
+      var b = bySid[k];
+      var qs = b ? (b.qs || 0) : 0, ok = b ? (b.ok || 0) : 0;
+      var acc = qs ? pct(ok, qs) : -1; // -1 表示未开始
+      return { s: s, qs: qs, ok: ok, acc: acc, n: b ? (b.n || 0) : 0 };
+    }).sort(function (a, b) {
+      // 有作答的按准确率降序排前面，未开始的排最后
+      if (a.acc < 0 && b.acc < 0) return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+      if (a.acc < 0) return 1;
+      if (b.acc < 0) return -1;
+      if (b.acc !== a.acc) return b.acc - a.acc;
+      // 准确率相同：题量多的靠前（更有代表性），再按姓名
+      if (b.qs !== a.qs) return b.qs - a.qs;
+      return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+    });
+    var done = rows.filter(function (r) { return r.acc >= 0; }).length;
+    var head = '<div class="card"><div class="row" style="justify-content:space-between">' +
+      '<h2 style="margin:0">' + esc(cls) + ' · 答题准确率榜</h2>' +
+      '<span class="tiny">共 ' + rows.length + ' 人 · 已作答 ' + done + ' 人</span></div>' +
+      '<div class="scroll" style="margin-top:10px"><table><thead><tr>' +
+      '<th>排名</th><th>姓名</th><th>答对题数</th><th>总题数</th><th>准确率</th><th>练习场次</th>' +
+      '</tr></thead><tbody>';
+    var body = rows.map(function (r, i) {
+      var rank = (r.acc >= 0 && i < 3) ? '<span class="rate ' + (i === 0 ? 'g' : i === 1 ? 'y' : 'r') + '">' + (i + 1) + '</span>' : (r.acc >= 0 ? (i + 1) : '—');
+      var accCell = r.acc >= 0
+        ? '<div style="display:flex;align-items:center;gap:8px"><span class="rate ' + rate(r.acc) + '">' + r.acc + '%</span>' +
+          '<div style="flex:1;min-width:60px;height:6px;border-radius:3px;background:var(--line);overflow:hidden">' +
+          '<div style="height:100%;width:' + r.acc + '%;background:var(--' + (r.acc >= 80 ? 'ok' : r.acc >= 60 ? 'warn' : 'err') + ');border-radius:3px"></div></div></div>'
+        : '<span class="muted">未开始</span>';
+      return '<tr><td>' + rank + '</td><td><b>' + esc(r.s.name) + '</b></td>' +
+        '<td>' + (r.acc >= 0 ? r.ok : '—') + '</td><td>' + (r.acc >= 0 ? r.qs : '—') + '</td>' +
+        '<td>' + accCell + '</td><td>' + (r.acc >= 0 ? r.n : '—') + '</td></tr>';
+    }).join('');
+    return head + body + '</tbody></table></div>' +
+      '<p class="tiny" style="margin-top:8px">准确率 = 答对题数 ÷ 总题数（练习 + 模考全部作答，按每次作答计算）。按准确率从高到低排列。</p></div>';
+  }).join('');
+  if (!body) return '';
+  return body;
+}
+
+/* ============ 重点帮扶名单（每班后十名，按答题准确率从低到高） ============
+   口径：
+   · 排序依据 = 答题准确率（答对题数 ÷ 总题数，练习 + 模考全部作答），从低到高。
+   · 每班取最低的 10 人。
+   · 排除规则：该生「任一次模考」达到卷面 60%（verdict === 'pass'）即不纳入。
+   · 没做过任何题、且没参加过模考的学生：准确率为空，单独归为「未开始」，排在最前。 */
+function helpListHtml(stus, bySid, examRecs) {
+  /* 先算每个学生「是否任一次模考达标」 */
+  var everPass = {};
+  (examRecs || []).forEach(function (r) {
+    if (!GRADING.scored(r)) return;
+    if (GRADING.verdict(r) !== 'pass') return;
+    var k = r.sid || (r.name + '@' + (r.cls || ''));
+    everPass[k] = true;
+  });
+
+  var classes = KB.cls ? [KB.cls] : classesFrom(stus);
+  var body = classes.map(function (cls) {
+    var candidates = (stus || []).filter(function (s) { return s.cls === cls; }).map(function (s) {
+      var k = ovKey(s);
+      var b = bySid[k];
+      var qs = b ? (b.qs || 0) : 0, ok = b ? (b.ok || 0) : 0;
+      var acc = qs ? pct(ok, qs) : -1; // -1 未开始
+      return { s: s, qs: qs, ok: ok, acc: acc, n: b ? (b.n || 0) : 0, everPass: !!everPass[k] };
+    });
+    /* 排除：任一次模考达标的学生 */
+    var included = candidates.filter(function (c) { return !c.everPass; });
+    var excludedCnt = candidates.length - included.length;
+    /* 按准确率从低到高；未开始的排最前 */
+    included.sort(function (a, b) {
+      if (a.acc < 0 && b.acc < 0) return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+      if (a.acc < 0) return -1;
+      if (b.acc < 0) return 1;
+      if (a.acc !== b.acc) return a.acc - b.acc;
+      if (a.qs !== b.qs) return a.qs - b.qs;
+      return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+    });
+    var top10 = included.slice(0, 10);
+
+    var head = '<div class="card" style="border-color:var(--err)">' +
+      '<div class="row" style="justify-content:space-between">' +
+      '<h2 style="margin:0;color:var(--err)">' + esc(cls) + ' · 重点帮扶名单（后十名）</h2>' +
+      '<span class="tiny">已排除 ' + excludedCnt + ' 名「模考已达标」学生</span></div>' +
+      '<p class="tiny" style="margin:6px 0 10px">按答题准确率从低到高取每班最后 10 人；' +
+      '凡任一次模考达到卷面 60%（' + GRADING.DEFAULT_FULL + ' 分卷 → ' + Math.round(GRADING.DEFAULT_FULL * GRADING.PASS_RATIO) + ' 分）的学生不纳入本名单。</p>';
+    var table;
+    if (!top10.length) {
+      table = '<p class="muted">该班暂无需要帮扶的学生（剩余学生均已模考达标或已全部合格）。</p>';
+    } else {
+      table = '<div class="scroll"><table><thead><tr>' +
+        '<th>序</th><th>姓名</th><th>答对题数</th><th>总题数</th><th>答题准确率</th><th>练习场次</th><th>最近模考</th>' +
+        '</tr></thead><tbody>' +
+        top10.map(function (c, i) {
+          var accCell = c.acc >= 0
+            ? '<span class="rate r">' + c.acc + '%</span>'
+            : '<span class="muted">未开始</span>';
+          /* 最近一次模考情况（仅供参考，不参与排除） */
+          var latest = null;
+          if (c.everPass) latest = '已达标';
+          return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(c.s.name) + '</b></td>' +
+            '<td>' + (c.acc >= 0 ? c.ok : '—') + '</td><td>' + (c.acc >= 0 ? c.qs : '—') + '</td>' +
+            '<td>' + accCell + '</td><td>' + (c.acc >= 0 ? c.n : '—') + '</td>' +
+            '<td class="tiny">' + (latest || '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return head + table + '</div>';
+  }).join('');
+  return body;
+}
+
+/* 模考成绩 · 合格情况：按班级把学生分成 合格 / 不合格 / 未参加 三类 */
+function passBoardHtml() {
+  var allStus = KB.school ? ST.students.filter(function (s) { return schoolOf(s) === KB.school; }) : ST.students;
+  var classes = KB.cls ? [KB.cls] : classesFrom(allStus);
+  return classes.map(function (cls) {
+    var stus = allStus.filter(function (s) { return s.cls === cls; });
+    var ers = ST.records.filter(function (r) {
+      return GRADING.scored(r) && recCls(r) === cls && (!KB.school || schoolOf(studentOf(r)) === KB.school);
+    });
+    var stat = GRADING.summarize(stus, ers);
+    var latest = GRADING.latestByStudent(ers);
+    /* 排序：合格 → 不合格 → 未参加，同级按姓名 */
+    var rows = stus.map(function (s) {
+      var k = s.sid || (s.name + '@' + (s.cls || ''));
+      var hit = latest[k];
+      return { s: s, r: hit ? hit.r : null, v: hit ? GRADING.verdict(hit.r) : null };
+    }).sort(function (a, b) {
+      var oa = a.v === 'pass' ? 0 : (a.v === 'fail' ? 1 : 2);
+      var ob = b.v === 'pass' ? 0 : (b.v === 'fail' ? 1 : 2);
+      return oa - ob || String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN');
+    });
+    return '<div class="card"><div class="row" style="justify-content:space-between">' +
+      '<h2 style="margin:0">' + esc(cls) + ' · 模考成绩合格情况</h2>' +
+      '<span class="rate ' + (stat.rate >= 60 ? 'g' : (stat.rate >= 40 ? 'y' : 'r')) + '">合格率 ' + stat.rate + '%</span></div>' +
+      '<div class="kpis" style="margin-top:12px">' +
+      [['合格人数', stat.pass], ['不合格人数', stat.fail], ['未参加', stat.absent], ['班级人数', stat.total]]
+        .map(function (x) { return '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>'; }).join('') +
+      '</div>' +
+      '<p class="tiny" style="margin:0 0 8px">判定口径：每个学生取最近一次「模考卷 / 在线统考」成绩，' +
+      '达到卷面满分的 ' + (GRADING.PASS_RATIO * 100) + '% 为合格（当前试卷满分 ' + GRADING.DEFAULT_FULL +
+      ' 分 → ' + (GRADING.DEFAULT_FULL * GRADING.PASS_RATIO) + ' 分）；自由练习不参与判定。</p>' +
+      (rows.length ? '<div class="scroll"><table><thead><tr>' +
+        '<th>分类</th><th>姓名</th><th>最近试卷</th><th>得分</th><th>考试时间</th>' +
+        '</tr></thead><tbody>' +
+        rows.map(function (x) {
+          var tag = x.v === 'pass' ? '<span class="rate g">合格</span>' :
+            (x.v === 'fail' ? '<span class="rate r">不合格</span>' : '<span class="rate">未参加</span>');
+          return '<tr><td>' + tag + '</td><td><b>' + esc(x.s.name) + '</b></td>' +
+            '<td>' + esc(x.r ? (x.r.paper || '—') : '—') + '</td>' +
+            '<td>' + (x.r ? esc(GRADING.scoreText(x.r)) : '—') + '</td>' +
+            '<td>' + (x.r ? fmt(x.r.done_at) : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="muted">该班暂无学生名单</p>') +
+      '</div>';
+  }).join('');
+}
+
+/* ============ 按模考类型 · 各班合格 / 不合格 / 未参加 ============
+   教师诉求：按「模考类型」（如 模拟卷一 / 二 …）分组，每种模考下
+   分班展示：一班 / 二班各自的 合格、不合格、未参加 人数，排列整齐。
+   口径：每个学生在该模考下取「最近一次」成绩判定合格 / 不合格；
+   名单里从未考过该模考的学生记为「未参加」。 */
+function examPaperTitle(p) { return String(p || '').trim(); }
+function examPaperShort(p) {
+  var t = examPaperTitle(p);
+  var m = t.match(/（([一二三四五六七八九十]+)）/);
+  return m ? ('模拟卷' + m[1]) : (t || '模考');
+}
+/* 收集全部出现过的模考类型，按卷号排序（一→十，其余按出现顺序） */
+function examPaperList(recs) {
+  var seen = {}, order = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+  var list = [];
+  (recs || []).forEach(function (r) {
+    if (!GRADING.scored(r)) return;
+    var t = examPaperTitle(r.paper);
+    if (!t || seen[t]) return;
+    seen[t] = 1; list.push(t);
+  });
+  list.sort(function (a, b) {
+    var oa = order[(a.match(/（([一二三四五六七八九十]+)）/ ) || [])[1]] || 99;
+    var ob = order[(b.match(/（([一二三四五六七八九十]+)）/ ) || [])[1]] || 99;
+    return oa - ob || a.localeCompare(b, 'zh-Hans-CN');
+  });
+  return list;
+}
+/* 每个学生在指定模考类型下的最近一次成绩：{sid|name@cls: {r}} */
+function latestByPaper(recs, paperTitle) {
+  var map = {};
+  (recs || []).forEach(function (r) {
+    if (!GRADING.scored(r)) return;
+    if (examPaperTitle(r.paper) !== paperTitle) return;
+    var k = r.sid || (r.name + '@' + (r.cls || ''));
+    var t = new Date(r.done_at || 0).getTime();
+    if (!map[k] || t > map[k].t) map[k] = { r: r, t: t };
+  });
+  return map;
+}
+function examTypeBoardHtml() {
+  /* 按学校过滤学生与记录（记录缺 school 时按名单反查） */
+  var scStus = KB.school ? ST.students.filter(function (s) { return schoolOf(s) === KB.school; }) : ST.students;
+  var scRecs = ST.records.filter(function (r) {
+    return !KB.school || schoolOf(studentOf(r)) === KB.school;
+  });
+  var papers = examPaperList(scRecs);
+  if (!papers.length) return '<div class="card"><h2>模考成绩（按模考类型）</h2><p class="muted">暂无模考 / 统考成绩记录。</p></div>';
+  var classes = KB.cls ? [KB.cls] : classesFrom(scStus);
+  var html = '';
+  papers.forEach(function (paper, pi) {
+    var latest = latestByPaper(scRecs, paper);
+    var blocks = classes.map(function (cls) {
+      var stus = scStus.filter(function (s) { return s.cls === cls; });
+      var pass = [], fail = [], absent = [];
+      stus.forEach(function (s) {
+        var k = s.sid || (s.name + '@' + (s.cls || ''));
+        var hit = latest[k];
+        if (!hit) { absent.push({ s: s, r: null }); return; }
+        var v = GRADING.verdict(hit.r);
+        if (v === 'pass') pass.push({ s: s, r: hit.r });
+        else if (v === 'fail') fail.push({ s: s, r: hit.r });
+        else absent.push({ s: s, r: null });
+      });
+      var joined = pass.length + fail.length;
+      var rate = joined ? Math.round(pass.length / joined * 100) : 0;
+      return { cls: cls, pass: pass, fail: fail, absent: absent, rate: rate, total: stus.length };
+    });
+    /* 两个班按合格率由高到低排序（合格率相同按合格人数，再按班级名） */
+    blocks.sort(function (a, b) {
+      return (b.rate - a.rate) || (b.pass.length - a.pass.length) ||
+        String(a.cls).localeCompare(String(b.cls), 'zh-Hans-CN');
+    });
+
+    html += '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+      '<h2 style="margin:0">' + esc(examPaperShort(paper)) + ' <span class="tiny" style="font-weight:400">（' + esc(paper) + '）</span></h2>' +
+      '<span class="tiny">各取每位学生该卷最近一次成绩判定</span></div>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px">' +
+      blocks.map(function (b, bi) {
+        var rankTag = bi === 0 ? '<span class="rate g" style="margin-right:6px">第 1 名</span>' :
+          '<span class="rate" style="margin-right:6px">第 2 名</span>';
+        return '<div style="border:1px solid var(--line);border-radius:var(--ios-r-md);padding:12px 14px;background:var(--bg)">' +
+          '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
+          '<div class="row" style="gap:6px">' + rankTag + '<b style="font-size:15px">' + esc(b.cls) + '</b></div>' +
+          '<span class="rate ' + (b.rate >= 60 ? 'g' : (b.rate >= 40 ? 'y' : 'r')) + '">合格率 ' + b.rate + '%</span></div>' +
+          '<div class="kpis" style="grid-template-columns:repeat(3,1fr)">' +
+          '<div class="kpi"><b style="color:var(--ok)">' + b.pass.length + '</b><span>合格</span></div>' +
+          '<div class="kpi"><b style="color:var(--err)">' + b.fail.length + '</b><span>不合格</span></div>' +
+          '<div class="kpi"><b style="color:var(--ink2)">' + b.absent.length + '</b><span>未参加</span></div>' +
+          '</div>' +
+          '<button class="btn gray sm" style="margin-top:8px" onclick="toggleExamDetail(\'ed-' + pi + '-' + esc(b.cls) + '\')">展开名单</button>' +
+          '<div id="ed-' + pi + '-' + esc(b.cls) + '" class="hidden" style="margin-top:8px">' +
+          examClassDetail(b) + '</div></div>';
+      }).join('') +
+      '</div></div>';
+  });
+  return html;
+}
+/* 某模考 · 某班的学生明细（合格/不合格/未参加 分组，按姓名排序） */
+function examClassDetail(b) {
+  var byName = function (a, b) { return String(a.s.name || '').localeCompare(String(b.s.name || ''), 'zh-Hans-CN'); };
+  b.pass.sort(byName); b.fail.sort(byName); b.absent.sort(byName);
+  var rows = [];
+  b.pass.forEach(function (x) { rows.push(['合格', x.s.name, GRADING.scoreText(x.r), fmt(x.r.done_at), 'g']); });
+  b.fail.forEach(function (x) { rows.push(['不合格', x.s.name, GRADING.scoreText(x.r), fmt(x.r.done_at), 'r']); });
+  b.absent.forEach(function (x) { rows.push(['未参加', x.s.name, '—', '—', '']); });
+  return '<div class="scroll" style="max-height:280px"><table><thead><tr>' +
+    '<th>分类</th><th>姓名</th><th>得分</th><th>时间</th></tr></thead><tbody>' +
+    rows.map(function (row) {
+      var tag = row[4] === 'g' ? '<span class="rate g">合格</span>' :
+        (row[4] === 'r' ? '<span class="rate r">不合格</span>' : '<span class="rate">未参加</span>');
+      return '<tr><td>' + tag + '</td><td><b>' + esc(row[1]) + '</b></td>' +
+        '<td>' + esc(row[2]) + '</td><td>' + esc(row[3]) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function toggleExamDetail(id) {
+  var el = document.getElementById(id);
+  if (el) el.classList.toggle('hidden');
+}
+
+/* 疑似秒答（乱点）排查：只标记展示，不删除、不改动任何成绩与主看板数字 */
+function fastBoardHtml(recs) {
+  if (!window.PACING) return '';
+  var scStus = KB.school ? ST.students.filter(function (s) { return schoolOf(s) === KB.school; }) : ST.students;
+  var info = PACING.analyze(recs, scStus, recCls);
+  var classes = KB.cls ? [KB.cls] : classesFrom(scStus);
+  var kpi = [
+    ['疑似场次', info.fastCount], ['涉及学生', info.people],
+    ['疑似连点/脚本', info.zeroCount], ['秒答正确率', info.fastRate + '%'],
+    ['当前整体正确率', info.allRate + '%'], ['剔除秒答后', info.cleanRate + '%']
+  ];
+  var h = '<div class="card"><div class="row" style="justify-content:space-between">' +
+    '<h2 style="margin:0">⚡ 疑似秒答（乱点）排查</h2>' +
+    '<span class="rate ' + (info.fastCount ? 'r' : 'g') + '">' + info.fastCount + ' / ' + info.recTotal + ' 场</span></div>' +
+    '<p class="tiny" style="margin:8px 0 0">判定口径：单场 ≥' + PACING.MIN_Q + ' 题且平均 ≤' + PACING.FAST_S +
+    ' 秒/题；<code>used=0</code> 单列为「疑似连点 / 脚本」。历史记录只有整场用时，无法还原逐题用时，故为估算。仅标记，不删除、不改动任何成绩。</p>' +
+    '<div class="kpis" style="margin-top:12px">' + kpi.map(function (x) {
+      return '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>';
+    }).join('') + '</div>' +
+    '<p class="tiny" style="margin:10px 0 0">对照参考：把这些秒答场次排除后，正确率由 <b>' + info.allRate +
+    '%</b> 变为 <b>' + info.cleanRate + '%</b>；主看板其它数字保持不变。</p>';
+
+  classes.forEach(function (cls) {
+    var arr = info.list.filter(function (a) { return a.cls === cls; });
+    if (!arr.length) return;
+    h += '<h3 style="margin:16px 0 8px;font-size:15px">' + esc(cls) + ' · ' + arr.length + ' 人</h3>' +
+      '<div class="scroll"><table><thead><tr><th>姓名</th><th>秒答场次</th><th>涉及题数</th>' +
+      '<th>最快秒/题</th><th>秒答正确率</th><th>疑似脚本</th><th>逐场明细</th><th>操作</th></tr></thead><tbody>';
+    arr.slice(0, 20).forEach(function (a) {
+      var rows = a.rows.slice(0, 20).map(function (r) {
+        return '<tr><td>' + esc(fmt(r.at)) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.paper) + '</td>' +
+          '<td>' + r.total + '</td><td>' + r.used + 's</td><td>' + r.spq.toFixed(2) + '</td>' +
+          '<td>' + r.correct + '/' + r.total + '</td><td>' +
+          (r.zero ? '<span class="rate r">疑似脚本</span>' : '秒答') + '</td></tr>';
+      }).join('');
+      var detail = '<details><summary>展开 ' + Math.min(a.rows.length, 20) + ' 场</summary>' +
+        '<div style="padding:6px 0"><table class="tb"><thead><tr><th>时间</th><th>类型</th><th>试卷</th>' +
+        '<th>题数</th><th>用时</th><th>秒/题</th><th>正确</th><th>标记</th></tr></thead><tbody>' +
+        rows + '</tbody></table></div></details>';
+      h += '<tr><td><b>' + esc(a.name) + '</b></td><td>' + a.n + '</td><td>' + a.qs + '</td>' +
+        '<td>' + a.min.toFixed(2) + '</td><td><span class="rate ' + rate(a.rate) + '">' + a.rate + '%</span></td>' +
+        '<td>' + (a.zero ? '<span class="rate r">' + a.zero + ' 场</span>' : '—') + '</td>' +
+        '<td>' + detail + '</td>' +
+        '<td><button class="btn gray sm" onclick="deleteFastRecords(\'' + esc(a.key) + '\',\'' + esc(a.name) + '\')">删除秒答记录</button></td></tr>';
+    });
+    h += '</tbody></table></div>' +
+      (arr.length > 20 ? '<p class="tiny">仅显示场次最多的前 20 人，完整名单见「导出 CSV」。</p>' : '');
+  });
+  if (!info.list.length) h += '<p class="muted">当前筛选范围内没有疑似秒答记录。</p>';
+  return h + '</div>';
+}
+
+/* 删除某学生的全部秒答场次记录，并永久解除该生倒计时（疑似秒答豁免） */
+function deleteFastRecords(sid, name) {
+  if (!sid) return;
+  if (!confirm('确定删除「' + name + '」的全部疑似秒答记录？\n\n删除后将：\n1. 移除该生所有秒答/连点场次记录；\n2. 永久解除该生的答题倒计时限制（学生端不再等待「请再思考 X 秒」）。\n\n此操作不可撤销。')) return;
+  DB.delFastRecords(sid).then(function (n) {
+    /* 无论删除到几条，都设置倒计时豁免标记 */
+    return DB.setPaceExempt(sid, true).then(function () {
+      toast('已删除 ' + n + ' 条秒答记录，并解除「' + name + '」的倒计时限制');
+      loadAll();
+    });
+  });
+}
+
+/* ---- 知识点 / 高频错题：detail 大字段改懒加载 ----
+   detail 字段平均 852 字节、全量 4.3MB，塞进 records 分页查询会让教师端
+   主看板长时间空白。主看板秒开后再异步拉取 detail，单独填充这两个卡片。 */
+var DETAIL = { loading: false, loaded: false, data: null, cls: null };
+
+function loadDetailInsight() {
+  if (DETAIL.loaded || DETAIL.loading) return;
+  var c = (typeof cloudInit === 'function') ? cloudInit() : null;
+  if (!c) return;
+  DETAIL.loading = true;
+  var PAGE = 1000, MAXP = 30, all = [], page = 0;
+  function step() {
+    return safeCall(function () {
+      return c.database.from('records').select('sid,detail,done_at')
+        .order('done_at', { ascending: false })
+        .range(page * PAGE, (page + 1) * PAGE - 1);
+    }, '错题分析第' + (page + 1) + '页', { data: [], error: true }).then(function (r) {
+      var arr = (r && !r.error && r.data) || [];
+      all = all.concat(arr);
+      if (arr.length < PAGE || page >= MAXP - 1) return all;
+      page++;
+      return step();
+    });
+  }
+  step().then(function (rows) {
+    DETAIL.loaded = true; DETAIL.loading = false; DETAIL.data = rows;
+    /* 只更新这两个卡片，不重绘整个看板 */
+    var box = $('#kb-insight');
+    if (box) box.innerHTML = insightHtml(rows);
+  }).catch(function (e) {
+    /* 拉取失败（断网 / 超时 / 权限）时不能永远停在「正在分析」，给出重试入口 */
+    DETAIL.loading = false;
+    DETAIL.loaded = false;
+    var box = $('#kb-insight');
+    if (box) {
+      box.innerHTML =
+        '<div class="card"><h2>知识点掌握度 / 高频错题</h2>' +
+        '<p class="muted">错题明细加载失败（' + esc(String((e && e.message) || e || '网络异常').slice(0, 80)) + '）。</p>' +
+        '<button class="btn gray sm" id="kb-insight-retry">重新加载错题分析</button></div>';
+      var rb = $('#kb-insight-retry');
+      if (rb) rb.onclick = function () { rb.disabled = true; rb.textContent = '正在加载…'; loadDetailInsight(); };
+    }
+  });
+}
+/* 根据 detail 数据生成知识点 + 错题两个卡片（不依赖主看板 recs） */
+function insightHtml(rows) {
+  rows = rows || [];
+  var recs = ST.records || [];
+  var clsOf = {};
+  (ST.students || []).forEach(function (s) { if (s.sid) clsOf[s.sid] = s.cls || ''; });
+  function recClsOf(r) { return r.cls || clsOf[r.sid || ''] || ''; }
+  var detailRecs = rows.map(function (r) {
+    return { sid: r.sid, cls: recClsOf(r), detail: r.detail };
+  }).filter(function (r) { return !KB.cls || r.cls === KB.cls; });
+
+  var kpAll = {};
+  var wrongQ = {};
+  detailRecs.forEach(function (r) {
+    parseDetail(r.detail).forEach(function (d) {
+      if (d.kp) { kpAll[d.kp] = kpAll[d.kp] || { t: 0, o: 0 }; kpAll[d.kp].t++; if (!d.ok) kpAll[d.kp].o++; }
+      if (!d.ok && d.qid) { wrongQ[d.qid] = wrongQ[d.qid] || { n: 0, kp: d.kp, q: d.q, src: d.src }; wrongQ[d.qid].n++; }
+    });
+  });
+  var kpArr = Object.keys(kpAll).map(function (p) {
+    return { kp: p, t: kpAll[p].t, right: kpAll[p].t - kpAll[p].o, r: pct(kpAll[p].t - kpAll[p].o, kpAll[p].t) };
+  }).filter(function (x) { return x.t >= 1; }).sort(function (a, b) { return a.r - b.r; });
+  var wrongArr = Object.keys(wrongQ).map(function (k) { return Object.assign({ qid: k }, wrongQ[k]); })
+    .sort(function (a, b) { return b.n - a.n; }).slice(0, 20);
+
+  var h = '<div class="card"><h2>知识点掌握度（正确率从低到高）</h2>' +
+    (kpArr.length ? kpArr.slice(0, 15).map(function (x) {
+      var c = x.r >= 80 ? 'var(--ok)' : (x.r >= 60 ? 'var(--warn)' : 'var(--err)');
+      return '<div class="kprow"><span class="kp-n" title="' + esc(x.kp) + '">' + esc(x.kp) + '</span>' +
+        '<span class="kp-bar"><i style="width:' + x.r + '%;background:' + c + '"></i></span>' +
+        '<span class="kp-v">' + x.r + '% <small>(' + x.t + ')</small></span></div>';
+    }).join('') : '<p class="muted">暂无知识点数据</p>') +
+    '<p class="tiny" style="margin-top:8px">越靠前、越红，说明全班在这类知识点上越薄弱，建议优先讲评。</p></div>' +
+
+    '<div class="card"><h2>高频错题 TOP 20</h2>' +
+    (wrongArr.length ? wrongArr.map(function (w, i) {
+      var t = w.q || lookupQ(w.qid) || '(题干未记录)';
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px">' +
+        '<b style="color:var(--err)">' + (i + 1) + '.</b><span style="flex:1">' + esc(t) + '</span>' +
+        '<span class="rate r">错 ' + w.n + ' 次</span></div>' +
+        '<div class="tiny">' + esc(w.kp || '') + ' · ' + esc(w.src || '') + '</div></div>';
+    }).join('') : '<p class="muted">暂无错题数据</p>') + '</div>';
+  return h;
+}
+
+/* 学情看板「学生明细」：按 学校→班级→学生 折叠，数据来自 bySid（仅含作答记录者） */
+function kbDetailOrgHtml(bySid) {
+  var keys = Object.keys(bySid);
+  if (!keys.length) return '<p class="muted">暂无数据</p>';
+  var stus = keys.map(function (k) {
+    var b = bySid[k];
+    /* 从名单反查该学生的学校；查不到则回退赤马中学 */
+    var s = ST.students.filter(function (x) {
+      return (k && x.sid === k) || (x.name === b.name);
+    })[0];
+    return { sid: k, name: b.name, cls: b.cls || (s && s.cls) || '', school: schoolOf(s || {}), _b: b };
+  });
+  var thead = '<th>姓名</th><th>练习次数</th><th>累计题量</th><th>正确率</th><th>模考次数</th><th>最近活跃</th>';
+  return orgTreeHtml(stus, thead, function (s) {
+    var b = s._b;
+    return '<tr data-r="' + esc(s.sid) + '"><td><b>' + esc(b.name) + '</b></td>' +
+      '<td>' + b.n + '</td><td>' + b.qs + '</td><td>' + gradeRateHtml(b.ok, b.qs) + '</td>' +
+      '<td>' + b.exams + '</td><td>' + fmt(b.last) + '</td></tr>';
+  }, '暂无数据', 'detail');
+}
+function refreshKbDetail() {
+  var box = $('#kb-detail-org');
+  if (!box) return;
+  /* 复用最近一次 renderKb 计算出的 bySid：存到 KB._bySid */
+  box.innerHTML = kbDetailOrgHtml(KB._bySid || {});
+  bindOrgTree('#kb-detail-org', refreshKbDetail);
+}
+
+function renderKb() {
+  /* 班级过滤改用 recCls()：历史记录缺 cls 时按学生名单反查，避免漏算 */
+  var recs = ST.records.filter(function (r) {
+    return (!KB.cls || recCls(r) === KB.cls) && (!KB.school || schoolOf(studentOf(r)) === KB.school);
+  });
+  var stus = ST.students.filter(function (s) { return (!KB.cls || s.cls === KB.cls) && (!KB.school || schoolOf(s) === KB.school); });
+  /* 疑似秒答统计（与看板卡片、CSV 共用同一份结果） */
+  var fastInfo = window.PACING ? PACING.analyze(recs, stus, recCls) : { list: [] };
+  var fastBy = {};
+  fastInfo.list.forEach(function (a) { fastBy[a.key] = a; });
+  var bySid = {};
+  recs.forEach(function (r) {
+    var k = r.sid || (r.name + '@' + r.cls);
+    if (!bySid[k]) bySid[k] = { name: r.name, cls: r.cls, n: 0, qs: 0, ok: 0, exams: 0, last: 0, kp: {} };
+    var b = bySid[k];
+    b.n++; b.qs += (r.total || 0); b.ok += (r.correct || 0);
+    if (r.kind === 'exam' || r.kind === 'uniform') b.exams++;
+    var t = new Date(r.done_at || 0).getTime(); if (t > b.last) b.last = t;
+    parseDetail(r.detail).forEach(function (d) {
+      if (!d.kp) return;
+      b.kp[d.kp] = b.kp[d.kp] || { t: 0, o: 0 };
+      b.kp[d.kp].t++; if (!d.ok) b.kp[d.kp].o++;
+    });
+  });
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var active = Object.keys(bySid).filter(function (k) { return bySid[k].last >= today.getTime(); }).length;
+  var totalOk = recs.reduce(function (s, r) { return s + (r.correct || 0); }, 0);
+  var totalQ = recs.reduce(function (s, r) { return s + (r.total || 0); }, 0);
+  /* 模考合格率：只看模考卷 / 在线统考，按学生最近一次成绩判定 */
+  var examRecs = recs.filter(function (r) { return GRADING.scored(r); });
+  var examLatest = GRADING.latestByStudent(examRecs);
+  var passCnt = 0, failCnt = 0;
+  Object.keys(examLatest).forEach(function (k) {
+    if (GRADING.verdict(examLatest[k].r) === 'pass') passCnt++; else failCnt++;
+  });
+  var passRate = (passCnt + failCnt) ? Math.round(passCnt / (passCnt + failCnt) * 100) : 0;
+
+  var kpAll = {};
+  Object.keys(bySid).forEach(function (k) {
+    var b = bySid[k];
+    Object.keys(b.kp).forEach(function (p) {
+      kpAll[p] = kpAll[p] || { t: 0, o: 0 };
+      kpAll[p].t += b.kp[p].t; kpAll[p].o += b.kp[p].o;
+    });
+  });
+  var kpArr = Object.keys(kpAll).map(function (p) {
+    return { kp: p, t: kpAll[p].t, right: kpAll[p].t - kpAll[p].o, r: pct(kpAll[p].t - kpAll[p].o, kpAll[p].t) };
+  }).filter(function (x) { return x.t >= 1; }).sort(function (a, b) { return a.r - b.r; });
+
+  var wrongQ = {};
+  recs.forEach(function (r) {
+    parseDetail(r.detail).forEach(function (d) {
+      if (d.ok) return;
+      wrongQ[d.qid] = wrongQ[d.qid] || { n: 0, kp: d.kp, q: d.q, src: d.src };
+      wrongQ[d.qid].n++;
+    });
+  });
+  var wrongArr = Object.keys(wrongQ).map(function (k) { return Object.assign({ qid: k }, wrongQ[k]); })
+    .sort(function (a, b) { return b.n - a.n; }).slice(0, 20);
+
+  /* 以名单为准生成「学生学情总览」，每个学生都有一行 */
+  buildOverview(stus, bySid, examLatest, fastBy);
+  KB._bySid = bySid;   /* 供「学生明细」折叠树重绘使用 */
+  KB._stus = stus;     /* 供「学校→班级→模块」折叠树重绘使用 */
+  KB._examRecs = examRecs;
+
+  $('#pane-kb').innerHTML =
+    dataBanner() +
+    '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">学情看板</h2>' +
+    '<div class="row"><span class="tiny" style="color:var(--ok)" title="每次打开/切换标签页都会自动从云端拉取最新数据">数据更新于 ' + (ST.lastSync ? fmt(ST.lastSync) : '—') + '</span>' +
+    '<div class="seg" id="kb-school">' +
+    ([''].concat(allSchools())).map(function (c) { return '<button class="sg' + (KB.school === c ? ' on' : '') + '" data-c="' + c + '">' + (c || '全部学校') + '</button>'; }).join('') +
+    '</div><div class="seg" id="kb-cls">' +
+    ([''].concat(allClasses(KB.school))).map(function (c) { return '<button class="sg' + (KB.cls === c ? ' on' : '') + '" data-c="' + c + '">' + (c || '全部班级') + '</button>'; }).join('') +
+    '</div><button class="btn gray sm" id="kb-csv">导出 CSV</button></div></div>' +
+    '<div class="kpis" style="margin-top:12px">' +
+    [['学生总数', stus.length], ['有记录人数', Object.keys(bySid).length], ['练习次数', recs.length],
+     ['平均正确率(含练习)', pct(totalOk, totalQ) + '%'], ['模考合格率', passRate + '%'], ['今日活跃', active]].map(function (x) {
+      return '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>';
+    }).join('') + '</div></div>' +
+
+    /* ---- 学校 → 班级 → 模块目录 折叠树：答题准确率榜 / 重点帮扶 / 做题量最少TOP10 / 模拟卷成绩 ---- */
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+    '<h2 style="margin:0">各班学情（按学校、班级逐级展开）</h2>' +
+    '<span class="tiny">点学校 → 点班级 → 再点各模块查看内容</span></div>' +
+    '<p class="tiny" style="margin:8px 0 10px">每个班级下含「答题准确率榜」「重点帮扶名单」「做题量最少 TOP10」「模拟卷成绩」四个模块，均默认折叠，点开才显示。</p>' +
+    '<div id="kb-modules">' + kbModulesTreeHtml(stus, bySid, examRecs, recs) + '</div></div>' +
+
+    /* ---- 学生学情总览：全部名单学生 + 每人的成绩情况 ---- */
+    overviewCardHtml() +
+
+    /* ---- 疑似秒答（乱点）排查 ---- */
+    fastBoardHtml(recs) +
+
+    /* ---- 宠物经验排行榜（按班级筛选，复用 KB.cls） ---- */
+    '<div class="card"><h2>🐾 宠物成长排行榜</h2><div class="scroll"><table><thead><tr>' +
+    '<th>排名</th><th>姓名</th><th>班级</th><th>宠物</th><th>等级</th><th>成长值(答对题)</th><th>积分</th><th>亲密度</th><th>连续打卡</th><th>战绩</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    (function () {
+      var pets = ST.pets.filter(function (p) { return !KB.cls || p.cls === KB.cls; })
+        .sort(function (a, b) { return (b.exp || 0) - (a.exp || 0); });
+      if (!pets.length) return '<tr><td colspan="11" class="muted">暂无宠物数据（学生首次登录后自动建立）</td></tr>';
+      return pets.map(function (p, i) {
+        var lv = typeof stageFor === 'function' ? stageFor(p.exp || 0) : 0;
+        var sp = (typeof PET_SPECIES !== 'undefined' ? PET_SPECIES : []).filter(function (x) { return x.id === p.species; })[0];
+        var rank = i < 3 ? '<span class="rate ' + (i === 0 ? 'g' : i === 1 ? 'y' : 'r') + '">' + (i + 1) + '</span>' : (i + 1);
+        var isMax = lv >= (typeof PET_LEVEL_EXP !== 'undefined' ? PET_LEVEL_EXP.length - 1 : 9);
+        return '<tr><td>' + rank + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.cls) + '</td>' +
+          '<td>' + (sp ? sp.emoji + ' ' + sp.name : '—') + '</td>' +
+          '<td>' + (isMax ? '👑' : '') + 'Lv' + (lv + 1) + ' ' + (typeof PET_LEVEL_NAMES !== 'undefined' ? PET_LEVEL_NAMES[lv] : '') + '</td>' +
+          '<td>' + (p.exp || 0) + (isMax ? ' 🏆' : '') + '</td><td>' + (p.coins || 0) + '</td>' +
+          '<td>' + (p.affection || 0) + '</td>' +
+          '<td>' + (p.checkin_days || 0) + ' 天</td>' +
+          '<td>' + (p.pk_win || 0) + '胜 ' + (p.pk_lose || 0) + '负</td>' +
+          '<td><button class="sm" onclick="openReward(\'' + esc(p.sid) + '\',\'' + esc(p.name) + '\')">🎁 奖励</button></td></tr>';
+      }).join('');
+    })() +
+    '</tbody></table></div><p class="tiny" style="margin-top:8px">积分来自答题；教师可手动奖励。排行榜仅展示，不影响学生成绩。</p></div>' +
+
+    '<div class="card"><h2>学生明细（有作答记录）</h2>' +
+    '<p class="tiny" style="margin:8px 0 10px">按 学校 → 班级 → 学生 逐级展开。此表只统计有作答记录的学生；上方「学生学情总览」包含名单里的全部学生。</p>' +
+    '<div id="kb-detail-org">' + kbDetailOrgHtml(bySid) + '</div></div>' +
+
+    /* ---- 知识点 + 高频错题：detail 懒加载，先占位，后台填充 ---- */
+    '<div id="kb-insight">' +
+    '<div class="card"><h2>知识点掌握度</h2><p class="muted">正在分析错题数据…（主看板已就绪，此块稍后自动加载）</p></div>' +
+    '<div class="card"><h2>高频错题 TOP 20</h2><p class="muted">正在分析错题数据…</p></div>' +
+    '</div>';
+
+  $$('#kb-school .sg').forEach(function (b) { b.onclick = function () { KB.school = b.dataset.c; KB.cls = ''; renderKb(); }; });
+  $$('#kb-cls .sg').forEach(function (b) { b.onclick = function () { KB.cls = b.dataset.c; renderKb(); }; });
+  bindOrgTree('#kb-detail-org', refreshKbDetail);
+  bindKbModules();
+  $$('#pane-kb tbody tr[data-r]').forEach(function (tr) { tr.onclick = function () { openReport(tr.dataset.r); }; });
+  bindBanner();
+  bindOverview();
+  $('#kb-csv').onclick = function () {
+    var rows = [['姓名', '学校', '班级', '练习次数', '累计题量', '正确题数', '正确率', '模考次数',
+                 '最近模考试卷', '最近模考得分', '合格判定', '最近活跃',
+                 '秒答场次', '秒答涉及题数', '最快秒/题', '秒答正确率']];
+    var schoolOfBySid = {};
+    ST.students.forEach(function (s) { if (s.sid) schoolOfBySid[s.sid] = schoolOf(s); });
+    Object.keys(bySid).forEach(function (k) {
+      var b = bySid[k];
+      var hit = examLatest[k], r = hit ? hit.r : null;
+      var fa = fastBy[k];
+      rows.push([b.name, schoolOfBySid[k] || '', b.cls || recCls({ sid: k }), b.n, b.qs, b.ok, gradeRate(b.ok, b.qs), b.exams,
+        r ? r.paper : '', r ? GRADING.scoreText(r) : '', r ? GRADING.label(r) : '未参加', fmt(b.last),
+        fa ? fa.n : 0, fa ? fa.qs : 0, fa ? fa.min.toFixed(2) : '', fa ? (fa.rate + '%') : '']);
+    });
+    /* 名单里但完全没有作答记录的学生也要出现在导出里 */
+    OV.rows.forEach(function (o) {
+      if (bySid[o.key]) return;
+      rows.push([o.name, o.school || '', o.cls, 0, 0, 0, '—', 0, '', '', '未参加', '未开始', 0, 0, '', '']);
+    });
+    download('学情明细_' + (KB.school || '全部学校') + '_' + (KB.cls || '全部班级') + '.csv',
+      '\ufeff' + rows.map(function (r) { return r.map(csv).join(','); }).join('\r\n'));
+  };
+
+  /* 主看板已渲染，后台懒加载知识点/错题（detail 大字段单独拉取，不阻塞主看板） */
+  if (window.PACING) PACING; /* noop：保持与上方一致 */
+  loadDetailInsight();
+}
+function parseDetail(d) {
+  if (!d) return [];
+  try { var a = JSON.parse(d); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function lookupQ(qid) {
+  if (!qid) return '';
+  var m = /^(G\d+)#(\d+)$/.exec(qid);
+  if (m) {
+    for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === m[1]) {
+      var q = GROUPS[i].qs[+m[2]]; if (q) return q.q;
+    }
+    return '';
+  }
+  for (var j = 0; j < QBANK.length; j++) if (QBANK[j].id === qid) return QBANK[j].q;
+  if (typeof SCOREQ !== 'undefined') for (var k = 0; k < SCOREQ.length; k++) if (SCOREQ[k].id === qid) return SCOREQ[k].q;
+  return '';
+}
+function csv(v) { var s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function download(name, text) {
+  var b = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+}
+
+/* ---------- 个人报告 ---------- */
+function openReport(sid) {
+  var s = ST.students.filter(function (x) { return x.sid === sid; })[0];
+  var name = s ? s.name : (ST.records.filter(function (r) { return r.sid === sid; })[0] || {}).name || sid;
+  var recs = ST.records.filter(function (r) { return (r.sid || (r.name + '@' + r.cls)) === sid; });
+  var kp = {}, wrong = [];
+  recs.forEach(function (r) {
+    parseDetail(r.detail).forEach(function (d) {
+      if (!d.kp) return;
+      kp[d.kp] = kp[d.kp] || { t: 0, o: 0 };
+      kp[d.kp].t++;
+      if (!d.ok) { kp[d.kp].o++; wrong.push(d); }
+    });
+  });
+  var kpArr = Object.keys(kp).map(function (p) { return { kp: p, r: pct(kp[p].t - kp[p].o, kp[p].t), t: kp[p].t }; })
+    .sort(function (a, b) { return a.r - b.r; });
+  var qs = recs.reduce(function (a, r) { return a + (r.total || 0); }, 0);
+  var ok = recs.reduce(function (a, r) { return a + (r.correct || 0); }, 0);
+
+  $('#modal-body').innerHTML =
+    '<div class="row" style="justify-content:space-between"><h2>' + esc(name) + ' 的学情报告</h2>' +
+    '<button class="btn gray sm" id="rp-x">关闭</button></div>' +
+    '<div class="kpis" style="margin:12px 0">' +
+    [['练习次数', recs.length], ['累计题量', qs], ['正确率', gradeRate(ok, qs)], ['错题数', wrong.length]]
+      .map(function (x) { return '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>'; }).join('') +
+    '</div>' +
+    '<h3>薄弱知识点</h3>' +
+    (kpArr.length ? kpArr.slice(0, 8).map(function (x) {
+      var c = x.r >= 80 ? 'var(--ok)' : (x.r >= 60 ? 'var(--warn)' : 'var(--err)');
+      return '<div class="kprow"><span class="kp-n">' + esc(x.kp) + '</span><span class="kp-bar"><i style="width:' + x.r + '%;background:' + c + '"></i></span><span class="kp-v">' + x.r + '%</span></div>';
+    }).join('') : '<p class="muted">暂无数据</p>') +
+    '<h3 style="margin-top:14px">作答记录</h3>' +
+    (recs.length ? '<div class="scroll"><table><thead><tr><th>时间</th><th>类型</th><th>试卷</th><th>得分</th><th>合格</th><th>正确率</th></tr></thead><tbody>' +
+      recs.slice(0, 30).map(function (r) {
+        var kmap = { practice: '练习', exam: '模考', uniform: '统考' };
+        var v = GRADING.verdict(r);
+        var tag = v === 'pass' ? '<span class="rate g">合格</span>' :
+          (v === 'fail' ? '<span class="rate r">不合格</span>' : '<span class="rate">—</span>');
+        return '<tr><td>' + fmt(r.done_at) + '</td><td>' + (kmap[r.kind] || r.kind) + '</td><td>' + esc(r.paper || '—') + '</td>' +
+          '<td>' + esc(GRADING.scoreText(r)) + '</td><td>' + tag + '</td>' +
+          '<td><span class="rate ' + rate(pct(r.correct, r.total)) + '">' + pct(r.correct, r.total) + '%</span></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="muted">暂无记录</p>') +
+    '<h3 style="margin-top:14px">错题清单（最近 20 条）</h3>' +
+    (wrong.length ? wrong.slice(-20).reverse().map(function (d) {
+      return '<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div>' + esc(d.q || lookupQ(d.qid) || '') + '</div>' +
+        '<div class="tiny">' + esc(d.kp || '') + ' · ' + esc(d.src || '') + '</div></div>';
+    }).join('') : '<p class="muted">暂无错题</p>');
+
+  $('#modal').classList.remove('hidden');
+  $('#rp-x').onclick = closeModal;
+}
+function closeModal() { $('#modal').classList.add('hidden'); }
+$('#modal').onclick = function (e) { if (e.target === this) closeModal(); };
+
+/* ============ 宠物手动奖励 ============ */
+function openReward(sid, name) {
+  $('#modal-body').innerHTML =
+    '<div class="row" style="justify-content:space-between"><h2 style="margin:0">🎁 奖励 ' + esc(name) + '</h2>' +
+    '<button class="sm" id="rw-x">✕</button></div>' +
+    '<p class="tiny" style="margin:10px 0">给学生宠物发放经验与积分，学生端下次刷新即可看到。</p>' +
+    '<div class="row" style="gap:10px;flex-wrap:wrap">' +
+    '<label>经验 <input id="rw-exp" type="number" value="5" min="0" max="100" style="width:100px"></label>' +
+    '<label>积分 <input id="rw-coin" type="number" value="5" min="0" max="100" style="width:100px"></label>' +
+    '<select id="rw-why"><option>课堂表现优秀</option><option>作业完成出色</option><option>进步明显</option><option>其他</option></select>' +
+    '</div><div class="row" style="margin-top:14px;justify-content:flex-end">' +
+    '<button class="btn gray" id="rw-cancel">取消</button><button class="btn pri" id="rw-go">确认奖励</button></div>';
+  $('#modal').classList.remove('hidden');
+  $('#rw-x').onclick = closeModal;
+  $('#rw-cancel').onclick = closeModal;
+  $('#rw-go').onclick = function () {
+    var e = Math.max(0, Math.min(100, +$('#rw-exp').value || 0));
+    var c = Math.max(0, Math.min(100, +$('#rw-coin').value || 0));
+    if (!e && !c) { toast('请填写奖励数额'); return; }
+    DB.rewardByTeacher(sid, e, c, $('#rw-why').value).then(function () {
+      closeModal(); toast('已奖励 ' + esc(name) + '：+' + e + ' 经验 / +' + c + ' 积分'); loadAll();
+    }).catch(function () { toast('奖励失败，请重试'); });
+  };
+}
+
+/* ============ Tab 试卷编辑 ============ */
+function renderEd() {
+  var pane = $('#pane-ed');
+  if (!pane.getAttribute('data-ready')) {
+    pane.setAttribute('data-ready', '1');
+    pane.innerHTML =
+      '<div class="card"><h2>模拟卷在线编辑</h2>' +
+      '<p class="muted" style="margin:2px 0 10px">左侧选择试卷，右侧可修改卷面、音频段落与全部题目（含答案、解析、双空、图片）。改完点「同步到网站」后，学生端立即使用新版；未同步的改动会暂存本机，刷新不丢失。</p>' +
+      '<div class="pe-tools">' +
+      '<button class="btn" id="pe-sync">同步到网站</button>' +
+      '<button class="btn gray sm" id="pe-exp">导出本卷 JSON</button>' +
+      '<button class="btn gray sm" id="pe-expall">导出全部 JSON</button>' +
+      '<button class="btn gray sm" id="pe-print">打印 / 存为 PDF</button>' +
+      '<button class="btn danger sm" id="pe-revert">放弃本机草稿</button>' +
+      '</div><div id="pe-toast" class="pe-toast"></div>' +
+      '<div class="pe-wrap"><div class="pe-list" id="pe-list"></div><div class="pe-editor" id="pe-editor"></div></div>' +
+      '</div>';
+    if (window.PaperEditor) PaperEditor.init();
+    $('#pe-sync').onclick = function () { if (window.PaperEditor) PaperEditor.sync(); };
+    $('#pe-exp').onclick = function () { if (window.PaperEditor) PaperEditor.exportJson(); };
+    $('#pe-expall').onclick = function () { if (window.PaperEditor) PaperEditor.exportAll(); };
+    $('#pe-print').onclick = function () { if (window.PaperEditor) PaperEditor.print(); };
+    $('#pe-revert').onclick = function () {
+      if (!confirm('放弃本机未同步的草稿，恢复为云端/原始版本？')) return;
+      try { localStorage.removeItem('mzzk_paper_editor_draft'); } catch (e) {}
+      location.reload();
+    };
+  }
+}
+
+/* ============ Tab3 在线统考 ============ */
+function renderEx() {
+  var paperList = (window.PaperEditor && PaperEditor.getPapers().length) ? PaperEditor.getPapers() : PAPERS2;
+  $('#pane-ex').innerHTML =
+    '<div class="card"><h2>下发模拟卷</h2><div class="row" style="gap:10px;flex-wrap:wrap">' +
+    '<select id="ex-cls" title="下发班级"><option value="">全体学生</option><option>2401班</option><option>2402班</option></select>' +
+    '<select id="ex-paper">' + paperList.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title) + '（' + p.totalScore + '分/' + p.limitMin + '分钟）</option>'; }).join('') + '</select>' +
+    '<input id="ex-title" placeholder="考试标题" style="width:180px">' +
+    '<input id="ex-dur" type="number" value="45" style="width:90px" title="时长（分钟，默认45）">' +
+    '<input id="ex-dead" type="datetime-local" style="width:200px">' +
+    '<button class="btn" id="ex-go">下发</button></div>' +
+    '<p class="tiny" style="margin-top:8px">选择班级后，仅该班学生在学生端「老师下发的模拟卷」中可见；时长默认 45 分钟，到截止时间自动结束。10 套模拟卷只能由教师在此下发，学生端不提供自由入口。</p></div>' +
+
+    '<div class="card"><h2>已下发的考试</h2>' +
+    (ST.exams.length ? ST.exams.map(function (e) {
+      var dl = e.deadline ? new Date(e.deadline).getTime() : 0;
+      var live = !dl || Date.now() < dl;
+      /* 修复：学生端记录里的 paper 存的是试卷「标题」，而 exams.paper 存的是试卷 id，
+         原先用 r.paper !== e.paper 比较永远不相等，导致「已交 0 人 / 平均 0 分」。
+         现优先用新记录的 eid 精确匹配，历史记录按标题或 id 回退匹配。 */
+      var pCfg = paperList.filter(function (p) { return p.id === e.paper; })[0];
+      var pTitle = pCfg ? pCfg.title : e.paper;
+      var exFull = (pCfg && Number(pCfg.totalScore) > 0) ? Number(pCfg.totalScore) : GRADING.DEFAULT_FULL;
+      var rs = ST.records.filter(function (r) {
+        if (r.kind !== 'uniform') return false;
+        if (r.eid) { if (r.eid !== e.eid) return false; }
+        else if (r.paper !== pTitle && r.paper !== e.paper) return false;
+        var c = (e.cls || '').trim();
+        return !c || recCls(r) === c;
+      });
+      var avg = rs.length ? Math.round(rs.reduce(function (a, r) { return a + (Number(r.score) || 0); }, 0) / rs.length) : 0;
+      var mx = rs.length ? Math.max.apply(null, rs.map(function (r) { return Number(r.score) || 0; })) : 0;
+      var mn = rs.length ? Math.min.apply(null, rs.map(function (r) { return Number(r.score) || 0; })) : 0;
+      /* 每人取最近一次成绩，分合格 / 不合格两类名单 */
+      var latest = GRADING.latestByStudent(rs);
+      var passList = [], failList = [];
+      Object.keys(latest).forEach(function (k) {
+        var r = latest[k].r;
+        (GRADING.verdict(r) === 'pass' ? passList : failList).push({
+          name: r.name, score: r.score, cls: recCls(r)
+        });
+      });
+      var nameStr = function (a) {
+        return a.length ? a.sort(function (x, y) { return y.score - x.score; })
+          .map(function (x) { return esc(x.name) + ' ' + x.score + '分'; }).join('、') : '无';
+      };
+      var clsBreak = allClasses().map(function (cls) {
+        var p = passList.filter(function (x) { return x.cls === cls; }).length;
+        var f = failList.filter(function (x) { return x.cls === cls; }).length;
+        return esc(cls) + ' 合格 <b style="color:var(--ok)">' + p + '</b> / 不合格 <b style="color:var(--err)">' + f + '</b>';
+      }).join('　·　');
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--line)">' +
+        '<div class="row" style="justify-content:space-between"><div><b>' + esc(e.title || pTitle) + '</b> ' +
+        '<span class="rate ' + (live ? 'g' : 'r') + '">' + (live ? '进行中' : '已结束') + '</span></div>' +
+        '<button class="sm danger" data-delex="' + esc(e.eid) + '">删除</button></div>' +
+        '<div class="tiny">试卷 ' + esc(pTitle) + ' · 班级 ' + esc(e.cls || '全体') + ' · ' + e.duration + ' 分钟 · 截止 ' + fmt(e.deadline) + '</div>' +
+        '<div class="tiny">已交 ' + rs.length + ' 人次 · 平均 ' + avg + ' 分 · 最高 ' + mx + ' · 最低 ' + mn + '</div>' +
+        '<div class="tiny" style="margin-top:4px"><b style="color:var(--ok)">合格（' + passList.length + ' 人）</b>：' + nameStr(passList) + '</div>' +
+        '<div class="tiny"><b style="color:var(--err)">不合格（' + failList.length + ' 人）</b>：' + nameStr(failList) + '</div>' +
+        '<div class="tiny" style="margin-top:4px">分班统计：' + clsBreak + '</div>' +
+        '<div class="tiny">合格线：卷面满分的 ' + (GRADING.PASS_RATIO * 100) + '%（' + exFull +
+        ' 分卷 → ' + Math.round(exFull * GRADING.PASS_RATIO) + ' 分）</div>' +
+        '</div>';
+    }).join('') : '<p class="muted">暂未下发考试</p>') + '</div>';
+
+  var d = new Date(Date.now() + 864e5);
+  $('#ex-dead').value = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  $('#ex-go').onclick = function () {
+    var p = $('#ex-paper').value;
+    var t = $('#ex-title').value.trim() || (PAPERS2.filter(function (x) { return x.id === p; })[0] || {}).title || p;
+    DB.createExam({
+      eid: 'E' + Date.now(), paper: p, title: t,
+      cls: $('#ex-cls').value,
+      duration: +$('#ex-dur').value || 45,
+      start_at: new Date().toISOString(),
+      deadline: new Date($('#ex-dead').value).toISOString()
+    }).then(function () { toast('已下发到' + ($('#ex-cls').value || '全体学生')); loadAll(); });
+  };
+  $$('[data-delex]').forEach(function (b) {
+    b.onclick = function () { if (confirm('删除该考试？')) DB.delExam(b.dataset.delex).then(loadAll); };
+  });
+}
+
+/* ============ Tab4 音频管理 ============ */
+var AU = { list: [], ov: {} };
+function renderAu() {
+  $('#pane-au').innerHTML =
+    '<div class="card"><h2>音频管理</h2>' +
+    '<p class="muted">共 <b id="au-total">' + AU.list.length + '</b> 个音频素材。可试听，并可调整“从第几秒开始、播放多少秒”的切片参数。</p>' +
+    '<p class="tiny" style="color:var(--warn)">说明：这里修改的是<b>本机</b>播放起止点配置；要让全体学生生效，需要重新发布站点（本项目为静态部署）。</p>' +
+    '<div class="row" style="margin-top:8px"><button class="btn gray sm" id="au-exp">导出配置</button>' +
+    '<button class="btn gray sm" id="au-clr">清空覆盖</button><span id="au-msg" class="muted"></span></div></div>' +
+    '<div class="card"><div class="row"><input id="au-kw" placeholder="搜索曲名" style="width:160px">' +
+    '<span class="tiny">显示 <b id="au-n">0</b> 条</span></div><div id="au-list" style="margin-top:10px"></div></div>';
+
+  try { AU.ov = JSON.parse(localStorage.getItem('mzzk_audio_ov') || '{}'); } catch (e) { AU.ov = {}; }
+  if (!AU.list.length) {
+    fetch('audio/manifest.json').then(function (r) { return r.json(); }).then(function (d) {
+      AU.list = d; drawAu();
+    }).catch(function () {
+      $('#au-list').innerHTML = '<p class="err">无法读取 audio/manifest.json（本地直接打开文件时可能会被浏览器拦截）。请把本页部署到站点后访问。</p>';
+    });
+  } else drawAu();
+
+  $('#au-kw').oninput = drawAu;
+  $('#au-exp').onclick = function () {
+    download('音频切片配置.json', JSON.stringify(AU.ov, null, 1));
+  };
+  $('#au-clr').onclick = function () {
+    AU.ov = {}; localStorage.removeItem('mzzk_audio_ov'); drawAu(); $('#au-msg').textContent = '已清空';
+  };
+}
+function drawAu() {
+  var kw = ($('#au-kw') && $('#au-kw').value || '').trim();
+  var box = $('#au-list'); if (!box) return;
+  var list = AU.list.filter(function (a) { return !kw || a.song.indexOf(kw) >= 0; });
+  $('#au-n').textContent = list.length;
+  var tot = $('#au-total'); if (tot) tot.textContent = AU.list.length;
+  box.innerHTML = list.slice(0, 200).map(function (a, i) {
+    var ov = AU.ov[a.out] || {};
+    var st = ov.start != null ? ov.start : a.start, ln = ov.len != null ? ov.len : a.len;
+    return '<div class="am"><span class="nm"><b>' + esc(a.song) + '</b>' +
+      (a.variant && a.variant !== '整首' ? ' <span class="tiny">（' + esc(a.variant) + '）</span>' : '') +
+      '<br><span class="tiny">' + esc(a.bookCn) + ' · 原长 ' + Math.round(a.srcDur) + 's</span></span>' +
+      '<audio controls preload="none" src="audio/' + esc(a.out) + '" style="height:32px;flex:1;min-width:180px"></audio>' +
+      '<span class="tiny">起点<input data-i="' + i + '" data-f="start" type="number" step="0.1" value="' + (+st).toFixed(1) + '" style="width:66px">s</span>' +
+      '<span class="tiny">时长<input data-i="' + i + '" data-f="len" type="number" step="0.5" value="' + (+ln).toFixed(1) + '" style="width:66px">s</span>' +
+      '<button class="sm" data-play="' + i + '">试听片段</button>' +
+      '<button class="sm" data-save="' + i + '">保存</button></div>';
+  }).join('');
+
+  var shown = list.slice(0, 200);
+  $$('[data-play]').forEach(function (b) {
+    b.onclick = function () {
+      var a = shown[+b.dataset.play], ov = AU.ov[a.out] || {};
+      var st = ov.start != null ? ov.start : a.start, ln = ov.len != null ? ov.len : a.len;
+      var au = box.querySelectorAll('audio')[+b.dataset.play];
+      au.currentTime = st; au.play();
+      clearTimeout(au._t);
+      au._t = setTimeout(function () { au.pause(); }, Math.max(500, ln * 1000));
+    };
+  });
+  $$('[data-save]').forEach(function (b) {
+    b.onclick = function () {
+      var a = shown[+b.dataset.save];
+      var g = function (f) { var e = box.querySelector('[data-i="' + b.dataset.save + '"][data-f="' + f + '"]'); return e ? +e.value : 0; };
+      AU.ov[a.out] = { start: g('start'), len: g('len') };
+      try { localStorage.setItem('mzzk_audio_ov', JSON.stringify(AU.ov)); } catch (e) {}
+      $('#au-msg').textContent = '已保存：' + a.song;
+    };
+  });
+}
+
+/* ---------------- 启动 ---------------- */
+if (sessionStorage.getItem('mzzk_teacher') === '1') enter();
+</script>
+</body>
+</html>

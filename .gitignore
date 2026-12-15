@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# WorkBuddy 项目元数据
+.workbuddy/
+*.genie
+
+# 历史备份与临时产出（构建/审核中间文件，非运行所需）
+backup/
+output/
+
+# Node.js 依赖（可通过 npm install 重新安装）
+node_modules/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 环境与密钥（如有）
+.env
+.env.*

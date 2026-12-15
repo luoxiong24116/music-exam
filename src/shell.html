@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="音乐中考模拟试题：10 套模考卷 + 2000 题练习库，含听辨题，学生端与教师端学情看板">
+<title>音乐中考模拟试题 · 学生练习 & 教师看板</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="logo">
+      <div class="logo-mark">♪</div>
+      <div style="min-width:0">
+        <div class="logo-t">音乐中考模拟试题</div>
+        <div class="logo-s" id="logo-sub">湖南文艺版《艺术·音乐》五册教材 · 10 套卷 + 2000 题练习库</div>
+      </div>
+    </div>
+    <div class="topbar-sp"></div>
+    <button class="tbtn" id="mode-practice">练习</button>
+    <button class="tbtn" id="mode-exam">考试</button>
+    <button class="tbtn" id="btn-audio">音频</button>
+    <button class="tbtn" id="btn-wrong">错题</button>
+    <button class="tbtn" id="btn-know">速查</button>
+    <button class="tbtn" id="btn-home">首页</button>
+    <button class="tbtn role" id="btn-role">切换</button>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- ============ 入口：选择角色 ============ -->
+  <section id="view-gate" data-view="gate">
+    <div class="hero">
+      <h1>初中音乐学业水平考试 · 模拟训练</h1>
+      <p>10 套模考卷 + 2000 道练习题库（含 400 道听辨题），全部依据湖南文艺版《艺术·音乐》五册教材命题。</p>
+      <div class="hero-stat" id="gate-stat"></div>
+    </div>
+    <div class="gate">
+      <div class="gcard">
+        <div class="ghead stu"><span class="gicon">🎒</span><div><h3>我是学生</h3><div class="pmeta">填写姓名与班级，练习进度独立保存，下次打开接着练</div></div></div>
+        <div class="fld"><label>姓名</label><input id="gate-name" placeholder="例如：李明" autocomplete="off"></div>
+        <div class="fld"><label>班级（选填）</label><input id="gate-class" placeholder="例如：初三（1）班" autocomplete="off"></div>
+        <button class="pbtn main" id="gate-enter" style="width:100%;margin-top:6px">进入练习</button>
+        <div id="gate-students" style="margin-top:16px"></div>
+      </div>
+      <div class="gcard">
+        <div class="ghead tea"><span class="gicon">📊</span><div><h3>我是教师</h3><div class="pmeta">查看全班答题情况、知识点掌握度、错题分析</div></div></div>
+        <div class="fld"><label>账号</label><input id="gate-user" placeholder="教师账号" autocomplete="off"></div>
+        <div class="fld"><label>密码</label><input id="gate-pass" type="password" placeholder="教师密码" autocomplete="off"></div>
+        <div class="err hidden" id="gate-err"></div>
+        <button class="pbtn main" id="gate-teach" style="width:100%;margin-top:6px">登录教师端</button>
+        <div class="muted" style="margin-top:16px;font-size:13px;line-height:1.8">
+          教师端可查看：学生明细、知识点掌握度排行、全班高频错题、个人学情报告，并支持导出 CSV 与成绩包、批量上传听辨音频。<br>
+          <b>说明</b>：数据保存在本机浏览器中，学生若换电脑作答，可在学生端「导出我的成绩包」后在教师端导入合并。
+        </div>
+      </div>
+    </div>
+    <div class="foot">命题范围：湖南文艺出版社《义务教育教科书·艺术·音乐》七上 / 七下 / 八上 / 八下 / 九上（王安国 主编，2024 版）</div>
+  </section>
+
+  <!-- ============ 学生主页 ============ -->
+  <section id="view-home" data-view="home" class="hidden">
+    <div id="stu-bar"></div>
+    <div class="hero">
+      <h1>模考卷 · 10 套</h1>
+      <p>前 5 套分册专项（七上 / 七下 / 八上 / 八下 / 九上），后 5 套综合模拟与冲刺。每套 15 题 30 分，限时 20 分钟。</p>
+      <div class="hero-stat" id="hero-stat"></div>
+    </div>
+    <div id="prac-entry"></div>
+    <h2 class="sec">选择试卷</h2>
+    <div class="papers" id="papers"></div>
+    <h2 class="sec">使用说明</h2>
+    <div class="card pad">
+      <div style="font-size:14px;color:var(--ink-2);line-height:1.9">
+        <div><b>练习模式</b>：答完即判，立刻看到正确答案与解析，适合查漏补缺。</div>
+        <div><b>考试模式</b>：20 分钟倒计时，每题限听 3 遍，交卷后统一出分与解析。</div>
+        <div><b>练习题库</b>：2000 道题，支持按册别、知识点、题型筛选；进度按你的姓名保存，下次打开可「继续练习」或「错题重做」。</div>
+        <div><b>听辨题</b>：页面内置合成器演奏示范音响；把真实音频放进本文件同目录的 <b>audio</b> 文件夹后，点右上角「音频」按钮导入或自动探测，听辨题会自动改用真实音频。</div>
+        <div><b>错题本</b>：做错的题自动收集，可单题重做或全部重练。</div>
+        <div><b>速查</b>：五册教材的音乐知识点汇总，支持搜索，考前 10 分钟过一遍。</div>
+        <div><b>换电脑怎么办</b>：在下方「导出我的成绩包」，把文件交给老师，或在新机器上导入即可。</div>
+      </div>
+    </div>
+    <div class="exam-foot" style="margin:16px 0">
+      <button class="nbtn" id="stu-export">导出我的成绩包</button>
+      <button class="nbtn" id="stu-import">导入成绩包</button>
+      <input type="file" id="stu-fi" accept=".json,application/json" class="hidden">
+    </div>
+    <div class="foot">命题范围：湖南文艺出版社《义务教育教科书·艺术·音乐》七上 / 七下 / 八上 / 八下 / 九上（王安国 主编，2024 版）</div>
+  </section>
+
+  <!-- ============ 练习答题 ============ -->
+  <section id="view-prac" data-view="prac" class="hidden">
+    <div class="exam-bar">
+      <div class="exam-bar-in">
+        <span class="timer" id="prac-prog">—</span>
+        <div class="qnav wide">
+          <div class="bar" style="flex:1"><i id="prac-bar" style="width:0%"></i></div>
+          <span class="muted" id="prac-scope"></span>
+        </div>
+      </div>
+    </div>
+    <div id="prac-body" style="margin-top:14px"></div>
+  </section>
+
+  <!-- ============ 模考答题 ============ -->
+  <section id="view-exam" data-view="exam" class="hidden">
+    <div class="exam-bar">
+      <div class="exam-bar-in">
+        <span class="timer" id="timer">—</span>
+        <div class="qnav" id="qnav"></div>
+      </div>
+    </div>
+    <div class="qhead" style="margin-top:14px">
+      <span class="tag gray" id="qpaper"></span>
+      <span class="muted" id="qprog"></span>
+    </div>
+    <div id="qbody"></div>
+  </section>
+
+  <!-- ============ 成绩 ============ -->
+  <section id="view-result" data-view="result" class="hidden">
+    <div id="result"></div>
+  </section>
+
+  <!-- ============ 教师端 ============ -->
+  <section id="view-teach" data-view="teach" class="hidden">
+    <div id="teach-body"></div>
+  </section>
+
+</main>
+
+<script>{{DATA}}</script>
+<script>{{EXTRA}}</script>
+<script>{{QBANK}}</script>
+<script>{{ENGINE}}</script>
+<script>{{PAPERS_A}}</script>
+<script>{{PAPERS_B}}</script>
+<script>{{ZIP}}</script>
+<script>{{APP}}</script>
+<script>{{PORTAL}}</script>
+<script>{{PRACTICE}}</script>
+<script>{{DASH}}</script>
+<script>
+/* 顶层 const 不会自动挂到 window，这里统一导出供跨模块按 window.X 访问 */
+window.QBANK=QBANK;window.SONGS=SONGS;window.KNOWLEDGE=KNOWLEDGE;window.MELODY=MELODY;window.TIMBRES=TIMBRES;window.PAPERS=PAPERS;
+window.Record=Records;window.Records=Records;window.Students=Students;window.Portal=Portal;window.Prac=Prac;window.Dash=Dash;window.Zip=Zip;
+</script>
+</body>
+</html>

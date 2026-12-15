@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>像素养成宠物预览</title>
+<style>
+body{background:#1c1c1e;color:#fff;font-family:-apple-system,system-ui,sans-serif;padding:20px;margin:0}
+h1{font-size:20px;font-weight:600}
+.sub{color:#9a9aa0;font-size:13px;margin-bottom:6px}
+.sp{font-size:16px;font-weight:700;margin:20px 0 4px;color:#ffd45e}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:12px;margin-top:10px}
+.cell{background:#2c2c2e;border-radius:12px;padding:10px;text-align:center}
+.cell canvas{image-rendering:pixelated;background:#3a3a3c;border-radius:8px;display:block;margin:0 auto}
+.lb{font-size:12px;color:#ccc;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>像素养成宠物 · 4 种 × 10 成长阶段</h1>
+<p class="sub">源自开源像素宠物绘制逻辑（Canvas 程序化，零图片依赖，可缩放）</p>
+<div id="root"></div>
+<script src="js/pet-sprite.js"></script>
+<script>
+(function () {
+  var sps = [
+    ['cat', '橘猫 Mochi'],
+    ['dog', '金毛犬 Max'],
+    ['bunny', '兔子 Pochi'],
+    ['dragon', '龙 Drakon']
+  ];
+  var root = document.getElementById('root');
+  sps.forEach(function (sp) {
+    var t = document.createElement('div'); t.className = 'sp'; t.textContent = sp[1]; root.appendChild(t);
+    var g = document.createElement('div'); g.className = 'grid'; root.appendChild(g);
+    for (var s = 0; s < 10; s++) {
+      var cell = document.createElement('div'); cell.className = 'cell';
+      var c = document.createElement('canvas'); c.width = 96; c.height = 96;
+      var ctx = c.getContext('2d');
+      window.PixelPet.drawPet(ctx, sp[0], s, 0, false, null, 0.85);
+      var lb = document.createElement('div'); lb.className = 'lb'; lb.textContent = 'Lv' + (s + 1);
+      cell.appendChild(c); cell.appendChild(lb); g.appendChild(cell);
+    }
+  });
+})();
+</script>
+</body>
+</html>

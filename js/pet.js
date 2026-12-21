@@ -123,7 +123,8 @@ var Pet = (function () {
       else if (ev.kind === 'checkin') p = DB.setCheckin(sid, ev.days, ev.total, ev.today, ev.dExp, ev.txid);
       else p = DB.applyRewards({
         txid: ev.txid, sid: sid, dExp: ev.exp || 0, dCoins: ev.coins || 0,
-        kind: ev.kind || 'quiz', correct: ev.correct || 0, dAff: ev.aff || 0
+        kind: ev.kind || 'quiz', correct: ev.correct || 0, dAff: ev.aff || 0,
+        dTotal: ev.total || 0
       });
       Promise.resolve(p).then(function () { done++; next(); }).catch(function () { next(); });
     }

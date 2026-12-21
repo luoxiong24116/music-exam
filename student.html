@@ -501,7 +501,7 @@
       <button class="mod" data-go="pk">
         <div class="ic" style="background:#fdeaea">⚔️</div>
         <h3>好友 PK</h3>
-        <p>挑战本班同学，比拼答题正确率，赢取经验</p>
+        <p>与同班同学实时抢答对战，比拼手速与实力，赢取经验</p>
       </button>
       <button class="mod" data-go="wrongbook">
         <div class="ic" style="background:#fdeaea">🧺</div>
@@ -741,23 +741,23 @@
   <button class="tab" data-tab="records"><i>📊</i><span>记录</span></button>
 </nav>
 
-<script src="js/boot.js?v=20261207"></script>
-<script src="js/cloud-sdk.js?v=20261207"></script>
+<script src="js/boot.js?v=20261218"></script>
+<script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261207"></script>
-<script src="js/pass-rate.js?v=20261207"></script>
-<script src="js/petdata.js?v=20261207"></script>
-<script src="js/three.min.js?v=20261207"></script>
-<script src="js/pet3d.js?v=20261207"></script>
-<script src="js/pet.js?v=20261207"></script>
-<script src="js/pk.js?v=20261207"></script>
-<script src="js/qbank.js?v=20261207"></script>
-<script src="js/papers2.js?v=20261207"></script>
-<script src="js/scoreq.js?v=20261207"></script>
-<script src="js/meterq.js?v=20261207"></script>
-<script src="js/notation.js?v=20261207"></script>
-<script src="js/grading.js?v=20261207"></script>
-<script src="js/pacing.js?v=20261207"></script>
+<script src="js/cloud.js?v=20261222"></script>
+<script src="js/pass-rate.js?v=20261222"></script>
+<script src="js/petdata.js?v=20261218"></script>
+<script src="js/three.min.js?v=20261218"></script>
+<script src="js/pet3d.js?v=20261218"></script>
+<script src="js/pet.js?v=20261222"></script>
+<script src="js/pk.js?v=20261222"></script>
+<script src="js/qbank.js?v=20261217"></script>
+<script src="js/papers2.js?v=20261218"></script>
+<script src="js/scoreq.js?v=20261218"></script>
+<script src="js/meterq.js?v=20261218"></script>
+<script src="js/notation.js?v=20261218"></script>
+<script src="js/grading.js?v=20261218"></script>
+<script src="js/pacing.js?v=20261218"></script>
 <script>
 /* ==========================================================================
    音乐中考 · 学生端
@@ -2044,7 +2044,7 @@ function saveSession(score, total, correct, wrong, used){
   var items = S.results.map(function(r){ return { qid:r.qid, ok:r.ok }; });
   saveLocalProg(items);                                   /* 本地兜底 */
   var rec = {
-    sid:ME.sid, name:ME.name, cls:ME.cls, school:ME.school, kind:S.kind, paper:S.paper,
+    sid:ME.sid, name:ME.name, cls:ME.cls, kind:S.kind, paper:S.paper,
     score:score, total:total, correct:correct, wrong:wrong, used:used,
     detail: JSON.stringify(S.results.filter(function(r){ return !r.ok; }).map(function(r){
       return { qid:r.qid, q:r.q, kp:r.kp, src:r.src };
@@ -2056,11 +2056,17 @@ function saveSession(score, total, correct, wrong, used){
     /* 传累计答对次数（ok_cnt），答对2次即移出错题集 */
     var markItems = items.map(function(x){ return { qid: x.qid, ok: x.ok, ok_cnt: Number(PROG[x.qid]) || 0 }; });
     DB.markPractice(ME.sid, markItems).catch(function(){});   /* 批量一次请求 */
-    DB.addRecord(rec).catch(function(){});
+    /* 先落库再重算总合格率，避免云端还没写入就读旧数据（合格率不更新） */
+    DB.addRecord(rec).then(function(){
+      if (window.PassRate) PassRate.commit();
+    }).catch(function(){
+      if (window.PassRate) PassRate.commit();
+    });
     /* 自由练习交卷一次 → 轮数 +1，每满 2 轮解锁 1 次 PK */
     if (S.kind === 'practice') DB.practiceRound(ME.sid).catch(function(){});
+  } else if (window.PassRate) {
+    PassRate.commit();   /* 离线：按本地兜底记录重算总合格率 */
   }
-  if (window.PassRate) PassRate.commit();   /* 重算总合格率（只读，不改动任何历史记录） */
 }
 
 /* ---------- 6 我的记录 ---------- */
@@ -2079,7 +2085,7 @@ function renderRecords(){
       return new Date(b.done_at||b.ts||0).getTime() - new Date(a.done_at||a.ts||0).getTime();
     });
     if (!all.length) { $('recSummary').innerHTML = ''; $('recBox').innerHTML = '<div class="empty">还没有成绩记录，先去练习或做一套模考卷吧。</div>'; return; }
-    var km = { practice:'自由练习', exam:'模考卷', uniform:'在线统考' };
+    var km = { practice:'自由练习', exam:'模考卷', uniform:'在线统考', pk:'好友PK' };
     /* 模考 / 统考的合格汇总 */
     var exams = all.filter(function(r){ return GRADING.scored(r); });
     var np = exams.filter(function(r){ return GRADING.verdict(r) === 'pass'; }).length;

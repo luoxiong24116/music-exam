@@ -199,6 +199,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
         <button class="tb" data-t="ed">试卷编辑</button>
         <button class="tb" data-t="ex">模拟卷下发</button>
         <button class="tb" data-t="au">音频管理</button>
+        <button class="tb" data-t="sn">数据存档</button>
       </div>
       <div class="row" style="padding:0 4px">
         <button class="btn gray sm" id="btn-main-back">← 返回</button>
@@ -213,6 +214,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
       <div id="pane-ed" class="hidden"></div>
       <div id="pane-ex" class="hidden"></div>
       <div id="pane-au" class="hidden"></div>
+      <div id="pane-sn" class="hidden"></div>
     </div>
   </div>
 </div>
@@ -220,36 +222,51 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
 </div>
 <div id="modal" class="mask hidden"><div class="modal" id="modal-body"></div></div>
 
-<script src="js/boot.js?v=20261207"></script>
-<script src="js/cloud-sdk.js?v=20261207"></script>
+<script src="js/boot.js?v=20261218"></script>
+<script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261207"></script>
-<script src="js/petdata.js?v=20261207"></script>
-<script src="js/qbank.js?v=20261207"></script>
-<script src="js/papers2.js?v=20261207"></script>
-<script src="js/paper-editor.js?v=20261207"></script>
-<script src="js/grading.js?v=20261207"></script>
-<script src="js/pacing.js?v=20261207"></script>
+<script src="js/cloud.js?v=20261222"></script>
+<script src="js/petdata.js?v=20261218"></script>
+<script src="js/qbank.js?v=20261217"></script>
+<script src="js/papers2.js?v=20261218"></script>
+<script src="js/paper-editor.js?v=20261218"></script>
+<script src="js/grading.js?v=20261218"></script>
+<script src="js/pacing.js?v=20261218"></script>
 <script>
 /* =========================================================================
    教师端
-   账号校验：jsd / 123456781@ —— 前端明文校验，仅用于防止学生误入教师端，
-   并非真正的安全加密；真正的数据保护由云端数据库的权限策略负责。
+   账号校验：前端明文校验，仅用于防止学生误入教师端，并非真正的安全加密；
+   真正的数据保护由云端数据库的权限策略负责。
+
+   账号体系（对称隔离，各校独立后台）：
+     jsd  / 123456781@  → 赤马中学（只看赤马的学生与数据）
+     sgzx / 123456781@  → 社港中学（只看社港的学生与数据）
+   登录后按账号所属学校过滤学生名单/记录/学情/作弊名单/奖励/下发，
+   模拟卷编辑与音频管理等公共资源两校共用，不隔离。
    ========================================================================= */
-/* 教师端账号密码：默认 jsd / 123456781@，可在登录界面「修改密码」后持久化到本机 localStorage。
-   注意：这是前端明文校验，仅用于防止学生误入教师端，并非真正的加密防护。 */
-var AUTH_DEFAULT = { user: 'jsd', pass: '123456781@' };
-/* 此处更换存储 key，使旧密码缓存自动失效，全部设备统一切换到新默认密码；
-   后续教师仍可通过登录页「修改密码」自行调整。 */
-var AUTH_KEY = 'mzzk_teacher_auth_v2';
-function loadAuth() {
+/* 教师账号表：user → { 学校, 默认密码 }。学校名与学生名单 school 字段一致。 */
+var AUTH_ACCOUNTS = {
+  jsd:  { school: '赤马中学', pass: '123456781@' },
+  sgzx: { school: '社港中学', pass: '123456781@' }
+};
+/* 每个账号各自一份「已修改密码」缓存，互不影响（键按账号区分）。
+   未改过密码的账号回退到上表默认密码。 */
+function authKeyOf(user) { return 'mzzk_teacher_auth_v3_' + user; }
+function defaultAuth(user) {
+  var a = AUTH_ACCOUNTS[user];
+  return a ? { user: user, pass: a.pass } : null;
+}
+function loadAuth(user) {
   try {
-    var raw = localStorage.getItem(AUTH_KEY);
+    var raw = localStorage.getItem(authKeyOf(user));
     if (raw) { var o = JSON.parse(raw); if (o && o.user && o.pass) return o; }
   } catch (e) {}
-  return { user: AUTH_DEFAULT.user, pass: AUTH_DEFAULT.pass };
+  return defaultAuth(user) || { user: user, pass: '' };
 }
-var AUTH = loadAuth();
+/* 当前已登录账号（登录成功后写入；页面加载时无登录态） */
+var AUTH = null;
+/* 当前账号所属学校（决定数据隔离范围；未登录为 null） */
+function authSchool() { return AUTH && AUTH_ACCOUNTS[AUTH.user] ? AUTH_ACCOUNTS[AUTH.user].school : null; }
 /* 登录后默认进入「学情看板」：教师最关心的是每个学生的信息与情况，
    学生名单仍可随时从左侧切换。 */
 var ST = { tab: 'kb', school: '', cls: '', students: [], records: [], exams: [], pets: [], practice: {} };
@@ -275,8 +292,10 @@ function gradeRateHtml(ok, total) {
 /* ---------------- 登录 ---------------- */
 $('#lg-go').onclick = function () {
   var u = $('#lg-u').value.trim(), p = $('#lg-p').value;
-  if (u === AUTH.user && p === AUTH.pass) {
-    sessionStorage.setItem('mzzk_teacher', '1');
+  var rec = loadAuth(u);
+  if (rec && rec.pass && p === rec.pass) {
+    AUTH = { user: u, pass: rec.pass };
+    sessionStorage.setItem('mzzk_teacher', u);
     enter();
   } else { $('#lg-err').textContent = '账号或密码不正确'; }
 };
@@ -306,7 +325,7 @@ $('#chpwd-go').onclick = function () {
   if (n1 !== n2) { msg.textContent = '两次输入的新密码不一致'; return; }
   if (n1 === oldp) { msg.textContent = '新密码不能与当前密码相同'; return; }
   try {
-    localStorage.setItem(AUTH_KEY, JSON.stringify({ user: AUTH.user, pass: n1 }));
+    localStorage.setItem(authKeyOf(AUTH.user), JSON.stringify({ user: AUTH.user, pass: n1 }));
   } catch (e) { /* localStorage 不可用时仍更新内存，本次会话内生效 */ }
   AUTH.pass = n1;
   msg.style.color = '#16a34a';
@@ -369,8 +388,13 @@ function fetchAllRecords() {
   var PAGE = 1000, MAXP = 30, all = [], page = 0;
   function step() {
     return safeCall(function () {
+      /* 必须加 id 作为稳定的次级排序键：历史/回填记录存在大量相同 done_at
+         （如昨日回填的 136 条 practice 全为同一时间戳），仅按 done_at 单键排序时，
+         PostgREST 分页边界对同值记录的返回顺序不稳定，会造成跨页重复 + 漏记录，
+         表现为学生累计题数/答对数「上下浮动」。id 唯一，可保证分页结果恒定。 */
       return c.database.from('records').select(REC_FIELDS)
         .order('done_at', { ascending: false })
+        .order('id', { ascending: false })
         .range(page * PAGE, (page + 1) * PAGE - 1);
     }, '记录第' + (page + 1) + '页', { data: [], error: true }).then(function (r) {
       var arr = (r && !r.error && r.data) || [];
@@ -411,7 +435,21 @@ function loadAll() {
         safeCall(function () { return DB.petsByClass(''); }, '宠物榜', [])
       ]));
   }).then(function (r) {
-    ST.students = r[0] || []; ST.records = r[1] || []; ST.exams = r[2] || []; ST.pets = r[3] || [];
+    var mySchool = authSchool();
+    var students = (r[0] || []).filter(function (s) { return !mySchool || schoolOf(s) === mySchool; });
+    /* 按本校学生 sid 集合过滤记录/宠物；考试按下发班级是否属于本校班级过滤 */
+    var sidSet = {};
+    students.forEach(function (s) { if (s.sid) sidSet[s.sid] = 1; });
+    var myCls = {};
+    students.forEach(function (s) { if (s.cls) myCls[s.cls] = 1; });
+    var records = (r[1] || []).filter(function (x) { return !mySchool || sidSet[x.sid]; });
+    var pets = (r[3] || []).filter(function (p) { return !mySchool || sidSet[p.sid]; });
+    var exams = (r[2] || []).filter(function (e) {
+      if (!mySchool) return true;
+      var c = (e.cls || '').trim();
+      return !c || myCls[c];   /* 全体(空)考试保留，指定班级的仅保留本校班级 */
+    });
+    ST.students = students; ST.records = records; ST.exams = exams; ST.pets = pets;
     ST.lastSync = Date.now();
     /* 注入试卷配置，供历史成绩回查卷面满分 */
     var pl = [];
@@ -425,6 +463,8 @@ function loadAll() {
       $('#hd-sub').textContent = '共 ' + ST.students.length + ' 名学生 · ' + ST.records.length + ' 条作答记录';
     }
     render();
+    /* 每日自动存档：每天首次加载到名单后自动留痕一份（内部按天+账号幂等） */
+    maybeAutoSnapshot();
   }).catch(function (e) {
     toast('数据加载失败：' + (e && e.message || e) + '，请重新打开完整链接或点「刷新数据」');
     render();
@@ -593,7 +633,7 @@ $$('.tb').forEach(function (b) {
   b.onclick = function () {
     ST.tab = b.dataset.t;
     $$('.tb').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['stu', 'kb', 'ed', 'ex', 'au'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
+    ['stu', 'kb', 'ed', 'ex', 'au', 'sn'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
     /* 每次切换 Tab 都重新拉取最新数据（学情/名单随学生作答实时变化） */
     loadAll();
   };
@@ -604,6 +644,7 @@ function render() {
   else if (ST.tab === 'kb') renderKb();
   else if (ST.tab === 'ed') renderEd();
   else if (ST.tab === 'ex') renderEx();
+  else if (ST.tab === 'sn') renderSn();
   else renderAu();
 }
 
@@ -1006,6 +1047,21 @@ function refreshRecords() {
     var clsOf = {};
     (ST.students || []).forEach(function (s) { if (s.sid) clsOf[s.sid] = s.cls || ''; });
     list.forEach(function (r) { if (!r.cls && r.sid && clsOf[r.sid]) r.cls = clsOf[r.sid]; });
+    /* 账号隔离：仅保留本校学生的记录 */
+    var mySchool = authSchool();
+    if (mySchool) {
+      var sidSet = {};
+      (ST.students || []).forEach(function (s) { if (s.sid) sidSet[s.sid] = 1; });
+      list = list.filter(function (x) { return sidSet[x.sid]; });
+    }
+    /* 与 loadAll() 同口径去重：即便分页已按 id 稳定排序，降级路径 / 旧缓存
+       仍可能带回重复记录，这里按 id 去重，避免排行榜自动刷新时重复计入。 */
+    var seen = {}, uniq = [];
+    list.forEach(function (r) {
+      var k = r.id || (r.sid + '|' + r.done_at + '|' + r.paper + '|' + r.correct);
+      if (seen[k]) return; seen[k] = 1; uniq.push(r);
+    });
+    list = uniq;
     ST.records = list;
     ST.lastSync = Date.now();
     var sub = $('#hd-sub');
@@ -1812,9 +1868,10 @@ function renderKb() {
     dataBanner() +
     '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">学情看板</h2>' +
     '<div class="row"><span class="tiny" style="color:var(--ok)" title="每次打开/切换标签页都会自动从云端拉取最新数据">数据更新于 ' + (ST.lastSync ? fmt(ST.lastSync) : '—') + '</span>' +
-    '<div class="seg" id="kb-school">' +
+    (allSchools().length > 1 ? '<div class="seg" id="kb-school">' +
     ([''].concat(allSchools())).map(function (c) { return '<button class="sg' + (KB.school === c ? ' on' : '') + '" data-c="' + c + '">' + (c || '全部学校') + '</button>'; }).join('') +
-    '</div><div class="seg" id="kb-cls">' +
+    '</div>' : '') +
+    '<div class="seg" id="kb-cls">' +
     ([''].concat(allClasses(KB.school))).map(function (c) { return '<button class="sg' + (KB.cls === c ? ' on' : '') + '" data-c="' + c + '">' + (c || '全部班级') + '</button>'; }).join('') +
     '</div><button class="btn gray sm" id="kb-csv">导出 CSV</button></div></div>' +
     '<div class="kpis" style="margin-top:12px">' +
@@ -1963,7 +2020,7 @@ function openReport(sid) {
     '<h3 style="margin-top:14px">作答记录</h3>' +
     (recs.length ? '<div class="scroll"><table><thead><tr><th>时间</th><th>类型</th><th>试卷</th><th>得分</th><th>合格</th><th>正确率</th></tr></thead><tbody>' +
       recs.slice(0, 30).map(function (r) {
-        var kmap = { practice: '练习', exam: '模考', uniform: '统考' };
+        var kmap = { practice: '练习', exam: '模考', uniform: '统考', pk: '好友PK' };
         var v = GRADING.verdict(r);
         var tag = v === 'pass' ? '<span class="rate g">合格</span>' :
           (v === 'fail' ? '<span class="rate r">不合格</span>' : '<span class="rate">—</span>');
@@ -2039,17 +2096,50 @@ function renderEd() {
 }
 
 /* ============ Tab3 在线统考 ============ */
+/* 试卷下拉框数据源：本地 PAPERS2 底稿 + 云端 papers 表（含新增的第11/12套等）。
+   因云端加载是异步的，renderEx 首次渲染只含本地底稿；这里在云端加载完成后
+   重新填充下拉框，避免「新增卷不出现」的时序竞争问题。 */
+var EX_PAPERS = [];
+function exPaperList() {
+  var list = [];
+  try { list = (window.PaperEditor && PaperEditor.getPapers()) || []; } catch (e) { list = []; }
+  if (!list.length && typeof PAPERS2 !== 'undefined') list = PAPERS2;
+  /* 合并云端已加载到 PaperEditor 的卷（loadCloud 会把云端行 push 进 ED.papers） */
+  if (window.PaperEditor && PaperEditor.getPapers().length) list = PaperEditor.getPapers();
+  return list;
+}
+function exPaperOptions(list) {
+  return (list || []).map(function (p) {
+    return '<option value="' + esc(p.id) + '">' + esc(p.title) + '（' + (p.totalScore || 0) + '分/' + (p.limitMin || 0) + '分钟）</option>';
+  }).join('');
+}
 function renderEx() {
-  var paperList = (window.PaperEditor && PaperEditor.getPapers().length) ? PaperEditor.getPapers() : PAPERS2;
+  var paperList = exPaperList();
+  EX_PAPERS = paperList;
+  /* 下发班级按「学校 → 班级」分组动态生成，覆盖赤马 / 社港等全部学校；
+     名单未加载时回退到原来的两个班，避免出现空下拉。 */
+  var clsOpts = '<option value="">全体学生</option>';
+  var schools = allSchools();
+  if (schools.length) {
+    schools.forEach(function (sc) {
+      var cs = allClasses(sc);
+      if (!cs.length) return;
+      clsOpts += '<optgroup label="' + esc(sc) + '">' + cs.map(function (c) {
+        return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+      }).join('') + '</optgroup>';
+    });
+  } else {
+    clsOpts += '<option>2401班</option><option>2402班</option>';
+  }
   $('#pane-ex').innerHTML =
     '<div class="card"><h2>下发模拟卷</h2><div class="row" style="gap:10px;flex-wrap:wrap">' +
-    '<select id="ex-cls" title="下发班级"><option value="">全体学生</option><option>2401班</option><option>2402班</option></select>' +
-    '<select id="ex-paper">' + paperList.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title) + '（' + p.totalScore + '分/' + p.limitMin + '分钟）</option>'; }).join('') + '</select>' +
+    '<select id="ex-cls" title="下发班级">' + clsOpts + '</select>' +
+    '<select id="ex-paper">' + exPaperOptions(paperList) + '</select>' +
     '<input id="ex-title" placeholder="考试标题" style="width:180px">' +
     '<input id="ex-dur" type="number" value="45" style="width:90px" title="时长（分钟，默认45）">' +
     '<input id="ex-dead" type="datetime-local" style="width:200px">' +
     '<button class="btn" id="ex-go">下发</button></div>' +
-    '<p class="tiny" style="margin-top:8px">选择班级后，仅该班学生在学生端「老师下发的模拟卷」中可见；时长默认 45 分钟，到截止时间自动结束。10 套模拟卷只能由教师在此下发，学生端不提供自由入口。</p></div>' +
+    '<p class="tiny" style="margin-top:8px">按学校选择班级下发，仅该班学生在学生端「老师下发的模拟卷」中可见；选择「全体学生」则所有学校可见。时长默认 45 分钟，到截止时间自动结束。10 套模拟卷只能由教师在此下发，学生端不提供自由入口。</p></div>' +
 
     '<div class="card"><h2>已下发的考试</h2>' +
     (ST.exams.length ? ST.exams.map(function (e) {
@@ -2107,7 +2197,7 @@ function renderEx() {
   $('#ex-dead').value = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   $('#ex-go').onclick = function () {
     var p = $('#ex-paper').value;
-    var t = $('#ex-title').value.trim() || (PAPERS2.filter(function (x) { return x.id === p; })[0] || {}).title || p;
+    var t = $('#ex-title').value.trim() || (EX_PAPERS.filter(function (x) { return x.id === p; })[0] || {}).title || p;
     DB.createExam({
       eid: 'E' + Date.now(), paper: p, title: t,
       cls: $('#ex-cls').value,
@@ -2119,6 +2209,30 @@ function renderEx() {
   $$('[data-delex]').forEach(function (b) {
     b.onclick = function () { if (confirm('删除该考试？')) DB.delExam(b.dataset.delex).then(loadAll); };
   });
+
+  /* 异步拉取云端 papers 表，把新增卷（如第11/12套）合并进下拉框并刷新。
+     修复：原先依赖「先打开模拟卷在线编辑 tab」才触发 loadCloud，且渲染早于异步完成，
+     导致新增卷在下拉里不出现。这里直接查询并刷新，不依赖 PaperEditor 时序。 */
+  if (DB.ok()) {
+    DB.papers().then(function (rows) {
+      var merged = {};
+      EX_PAPERS.forEach(function (p) { merged[p.id] = p; });
+      (rows || []).forEach(function (r) {
+        if (!r || !r.pid) return;
+        var data = r.data;
+        if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { return; } }
+        if (!data || !data.id) return;
+        merged[data.id] = data;
+      });
+      var newList = Object.keys(merged).map(function (k) { return merged[k]; });
+      if (!newList.length) return;
+      var sel = $('#ex-paper'); if (!sel) return;
+      var cur = sel.value;
+      sel.innerHTML = exPaperOptions(newList);
+      if (cur) sel.value = cur;
+      EX_PAPERS = newList;
+    }).catch(function () {});
+  }
 }
 
 /* ============ Tab4 音频管理 ============ */
@@ -2191,8 +2305,275 @@ function drawAu() {
   });
 }
 
+/* ============================================================================
+   Tab6 数据存档
+   每次存档 = 把当前账号可见的全体学生统计（总题量/答对数/正确率等）写成一行快照。
+   快照只做留痕 / 查看 / 对比 / 导出，绝不反向改写原始作答记录。
+   按 owner(账号) + school(学校) 隔离，两个账号各看各的存档。
+   ========================================================================== */
+var SN = { list: [], busy: false, expanded: null, autoDoneFor: '' };
+
+/* 本地日期串 YYYY-MM-DD（用于“当天是否已自动存档”判断，按浏览器本地时区） */
+function snapDay(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+/* 快照时间显示：版本序号 + 本地时间 */
+function snapTime(s) {
+  var d = new Date(s.snap_at);
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+/* 由当前内存数据生成一份快照 payload：口径与学情看板 bySid 完全一致
+   （逐条累加 total/correct，正确率 = 答对数 ÷ 总题数；以名单为基底，未作答学生也留痕） */
+function buildSnapshot() {
+  var agg = {};
+  (ST.records || []).forEach(function (r) {
+    var k = r.sid || (r.name + '@' + r.cls);
+    var b = agg[k] || (agg[k] = { n: 0, qs: 0, ok: 0, exams: 0, last: 0 });
+    b.n++; b.qs += (Number(r.total) || 0); b.ok += (Number(r.correct) || 0);
+    if (r.kind === 'exam' || r.kind === 'uniform') b.exams++;
+    var t = new Date(r.done_at || 0).getTime(); if (t > b.last) b.last = t;
+  });
+  var stu = ST.students || [];
+  var payload = stu.map(function (s) {
+    var k = ovKey(s), b = agg[k] || { n: 0, qs: 0, ok: 0, exams: 0, last: 0 };
+    return {
+      sid: s.sid || '', name: s.name || '', cls: s.cls || '', school: schoolOf(s),
+      qs: b.qs, ok: b.ok, rate: pct(b.ok, b.qs), n: b.n, exams: b.exams, last: b.last
+    };
+  });
+  /* 兜底：记录里有、名单里没有的历史 sid 也纳入，避免漏算 */
+  var inList = {}; payload.forEach(function (p) { if (p.sid) inList[p.sid] = 1; });
+  Object.keys(agg).forEach(function (k) {
+    var r = (ST.records || []).filter(function (x) { return (x.sid || (x.name + '@' + x.cls)) === k; })[0];
+    if (!r || (r.sid && inList[r.sid])) return;
+    var b = agg[k];
+    payload.push({ sid: r.sid || '', name: r.name || '', cls: r.cls || '', school: r.school || schoolOf(r),
+      qs: b.qs, ok: b.ok, rate: pct(b.ok, b.qs), n: b.n, exams: b.exams, last: b.last });
+  });
+  var tq = payload.reduce(function (a, p) { return a + p.qs; }, 0);
+  var tk = payload.reduce(function (a, p) { return a + p.ok; }, 0);
+  return { student_count: payload.length, total_q: tq, total_ok: tk, payload: payload };
+}
+
+function doSaveSnapshot(kind, note) {
+  if (SN.busy) return Promise.resolve(null);
+  if (!ST.students || !ST.students.length) { toast('名单未加载，稍后再存档'); return Promise.resolve(null); }
+  SN.busy = true;
+  var snap = buildSnapshot();
+  return DB.saveSnapshot({
+    owner: (AUTH && AUTH.user) || '', school: authSchool() || '', kind: kind || 'manual',
+    note: note || '', student_count: snap.student_count, total_q: snap.total_q,
+    total_ok: snap.total_ok, payload: snap.payload
+  }).then(function (row) {
+    SN.busy = false;
+    if (row) toast('存档成功：' + snap.student_count + ' 名学生 / ' + snap.total_q + ' 题');
+    else toast('存档失败，请检查网络后重试');
+    return row;
+  }).catch(function (e) {
+    SN.busy = false; toast('存档失败：' + (e && e.message || e)); return null;
+  });
+}
+
+/* 每日自动存档：每天首次打开（按账号+学校）自动存一份，避免漏按手动存档。
+   只在 loadAll 拉到名单后触发；同一天会话内只检查一次，云端已有当天 auto 则跳过。 */
+function maybeAutoSnapshot() {
+  var owner = (AUTH && AUTH.user) || '';
+  if (!owner || !ST.students || !ST.students.length) return;
+  var today = snapDay(Date.now());
+  if (SN.autoDoneFor === today) return;
+  SN.autoDoneFor = today;
+  DB.snapshots({ school: authSchool() || '', owner: owner, limit: 100 }).then(function (list) {
+    var hasToday = (list || []).some(function (s) { return s.kind === 'auto' && snapDay(s.snap_at) === today; });
+    if (hasToday) return;
+    return doSaveSnapshot('auto', '每日自动存档').then(function () {
+      if (ST.tab === 'sn') renderSn();
+    });
+  }).catch(function () { /* 自动存档失败不影响主界面 */ });
+}
+
+function loadSnapshots(thenRender) {
+  return DB.snapshots({ school: authSchool() || '', owner: (AUTH && AUTH.user) || '', limit: 200 })
+    .then(function (list) {
+      SN.list = list || [];
+      if (SN.expanded && !SN.list.some(function (s) { return s.id === SN.expanded; })) SN.expanded = null;
+      if (thenRender !== false && ST.tab === 'sn') drawSn();
+      return SN.list;
+    });
+}
+
+/* 页签入口：先拉存档列表，再由 drawSn 绘制（避免 renderSn↔loadSnapshots 循环） */
+function renderSn() { loadSnapshots(); }
+
+function drawSn() {
+  var total = SN.list.length;
+  $('#pane-sn').innerHTML =
+    '<div class="card"><h2>数据存档</h2>' +
+    '<p class="muted">每存一次生成一个版本，完整记录当前本校每名学生的<b>总答题量、答对题量、正确率</b>。存档仅作留痕与对比，不会改动原始答题记录；发现某次正确率异常时，可对照上一版本核查。</p>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">' +
+    '<input id="sn-note" placeholder="备注（可选，如：期中考试前）" style="width:240px">' +
+    '<button class="btn" id="sn-save">立即存档</button>' +
+    '<button class="btn gray sm" id="sn-refresh">刷新列表</button>' +
+    '<span class="tiny" id="sn-msg"></span></div>' +
+    '<p class="tiny" style="margin-top:8px;color:var(--warn)">说明：每天首次打开教师端会自动存档一份；也可随时点「立即存档」手动留痕。当前共 <b>' + total + '</b> 个版本（仅本校）。</p></div>' +
+    '<div class="card"><div class="row"><h2 style="margin:0">历史版本</h2>' +
+    '<span class="tiny" style="margin-left:auto">选两个版本可对比学生数据的变化</span></div>' +
+    '<div id="sn-list" style="margin-top:10px">' + snListHtml() + '</div></div>' +
+    '<div class="card" id="sn-cmp-card"><h2>版本对比</h2>' + snCompareHtml() + '</div>';
+
+  $('#sn-save').onclick = function () {
+    var note = ($('#sn-note') && $('#sn-note').value || '').trim();
+    doSaveSnapshot('manual', note).then(function (row) {
+      if (row) {
+        $('#sn-note').value = '';
+        loadSnapshots();
+      }
+    });
+  };
+  $('#sn-refresh').onclick = function () { loadSnapshots(); };
+  bindSnList();
+  bindSnCompare();
+}
+
+function snListHtml() {
+  var list = SN.list || [];
+  if (!list.length) return '<p class="muted">暂无存档。点上方「立即存档」生成第一个版本。</p>';
+  var head = '<div class="row" style="padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600" class="tiny">' +
+    '<span style="width:150px">时间</span><span style="width:70px">类型</span><span style="flex:1">备注</span>' +
+    '<span style="width:70px">学生数</span><span style="width:90px">总题量</span><span style="width:90px">总答对</span>' +
+    '<span style="width:80px">总正确率</span><span style="width:220px">操作</span></div>';
+  var rows = list.map(function (s, i) {
+    var rateAll = pct(s.total_ok, s.total_q);
+    var expanded = SN.expanded === s.id;
+    var op = '<button class="btn gray sm" data-view="' + s.id + '">' + (expanded ? '收起明细' : '查看明细') + '</button> ' +
+      '<button class="btn gray sm" data-export="' + s.id + '">导出CSV</button> ' +
+      '<button class="btn danger sm" data-del="' + s.id + '">删除</button>';
+    var detail = expanded ? '<div style="padding:8px;background:var(--softbg,#f7f8fa);border-radius:8px;margin:6px 0">' + snDetailHtml(s) + '</div>' : '';
+    return '<div style="padding:6px 8px;border-bottom:1px solid var(--line)">' +
+      '<div class="row" style="gap:0;flex-wrap:wrap">' +
+      '<span style="width:150px">' + esc(snapTime(s)) + ' <span class="tiny">#' + (list.length - i) + '</span></span>' +
+      '<span style="width:70px">' + (s.kind === 'auto' ? '自动' : '手动') + '</span>' +
+      '<span style="flex:1;min-width:120px">' + esc(s.note || '—') + '</span>' +
+      '<span style="width:70px">' + s.student_count + '</span>' +
+      '<span style="width:90px">' + s.total_q + '</span>' +
+      '<span style="width:90px">' + s.total_ok + '</span>' +
+      '<span style="width:80px"><span class="rate ' + rate(rateAll) + '">' + rateAll + '%</span></span>' +
+      '<span style="width:220px">' + op + '</span></div>' + detail + '</div>';
+  }).join('');
+  return head + rows;
+}
+
+function snDetailHtml(s) {
+  var rows = (s.payload || []).slice().sort(function (a, b) { return b.qs - a.qs; });
+  var head = '<table style="width:100%;border-collapse:collapse;font-size:13px">' +
+    '<tr style="text-align:left;border-bottom:1px solid var(--line)"><th>姓名</th><th>班级</th><th>总题量</th><th>答对题量</th><th>正确率</th><th>场次</th><th>模考</th><th>最近活跃</th></tr>';
+  var body = rows.map(function (p) {
+    return '<tr style="border-bottom:1px solid var(--line)"><td>' + esc(p.name) + '</td><td>' + esc(p.cls) + '</td>' +
+      '<td>' + p.qs + '</td><td>' + p.ok + '</td><td><span class="rate ' + rate(p.rate) + '">' + p.rate + '%</span></td>' +
+      '<td>' + p.n + '</td><td>' + p.exams + '</td><td>' + (p.last ? snapTime({ snap_at: p.last }) : '—') + '</td></tr>';
+  }).join('');
+  return head + body + '</table>';
+}
+
+function bindSnList() {
+  $$('[data-view]').forEach(function (b) {
+    b.onclick = function () {
+      var id = +b.dataset.view;
+      SN.expanded = (SN.expanded === id) ? null : id;
+      $('#sn-list').innerHTML = snListHtml();
+      bindSnList();
+    };
+  });
+  $$('[data-export]').forEach(function (b) {
+    b.onclick = function () {
+      var s = SN.list.filter(function (x) { return x.id === +b.dataset.export; })[0];
+      if (!s) return;
+      var head = ['姓名', '学校', '班级', '总答题量', '答对题量', '正确率(%)', '练习场次', '模考次数', '最近活跃'];
+      var lines = [head.join(',')];
+      (s.payload || []).forEach(function (p) {
+        lines.push([p.name, p.school, p.cls, p.qs, p.ok, p.rate, p.n, p.exams, p.last ? new Date(p.last).toLocaleString('zh-CN') : '']
+          .map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','));
+      });
+      download('存档快照_' + snapDay(s.snap_at) + '_' + (s.note || s.kind) + '.csv', '\ufeff' + lines.join('\n'));
+    };
+  });
+  $$('[data-del]').forEach(function (b) {
+    b.onclick = function () {
+      var id = +b.dataset.del;
+      var s = SN.list.filter(function (x) { return x.id === id; })[0];
+      if (!confirm('确认删除该存档版本？' + (s ? '（' + snapTime(s) + ' ' + (s.note || s.kind) + '）' : '') + '\n删除后不可恢复，但不影响原始答题记录。')) return;
+      DB.delSnapshot(id).then(function (ok) {
+        if (!ok) { toast('删除失败'); return; }
+        toast('已删除'); loadSnapshots();
+      });
+    };
+  });
+}
+
+function snCompareHtml() {
+  var list = SN.list || [];
+  if (list.length < 2) return '<p class="muted">至少两个存档版本后可对比。</p>';
+  var opts = list.map(function (s, i) {
+    return '<option value="' + s.id + '">#' + (list.length - i) + ' ' + esc(snapTime(s)) + '（' + (s.note || (s.kind === 'auto' ? '自动' : '手动')) + '）</option>';
+  }).join('');
+  return '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+    '<span>旧版本 <select id="sn-a" style="width:230px">' + opts + '</select></span>' +
+    '<span>新版本 <select id="sn-b" style="width:230px">' + opts + '</select></span>' +
+    '<button class="btn sm" id="sn-cmp-go">对比</button></div>' +
+    '<div id="sn-cmp-out" style="margin-top:10px"></div>';
+}
+
+function bindSnCompare() {
+  if (!$('#sn-a') || !$('#sn-b')) return;
+  /* 默认：旧=倒数第二，新=最新 */
+  var list = SN.list || [];
+  if (list.length >= 2) { $('#sn-a').value = list[1].id; $('#sn-b').value = list[0].id; }
+  $('#sn-cmp-go').onclick = function () {
+    var a = SN.list.filter(function (x) { return x.id === +$('#sn-a').value; })[0];
+    var b = SN.list.filter(function (x) { return x.id === +$('#sn-b').value; })[0];
+    if (!a || !b) return;
+    renderCompare(a, b);
+  };
+  renderCompare(list[1], list[0]);
+}
+
+function renderCompare(a, b) {
+  var out = $('#sn-cmp-out'); if (!out) return;
+  if (!a || !b) { out.innerHTML = ''; return; }
+  var mapA = {}; (a.payload || []).forEach(function (p) { mapA[p.sid || p.name] = p; });
+  var mapB = {}; (b.payload || []).forEach(function (p) { mapB[p.sid || p.name] = p; });
+  var keys = Object.keys(mapA).concat(Object.keys(mapB).filter(function (k) { return !mapA[k]; }));
+  var diffs = [];
+  keys.forEach(function (k) {
+    var x = mapA[k] || { qs: 0, ok: 0, rate: 0 }, y = mapB[k] || { qs: 0, ok: 0, rate: 0 };
+    var dq = y.qs - x.qs, dok = y.ok - x.ok, dr = y.rate - x.rate;
+    if (dq || dok || dr) diffs.push({ name: y.name || x.name, cls: y.cls || x.cls, x: x, y: y, dq: dq, dok: dok, dr: dr });
+  });
+  diffs.sort(function (m, n) { return (Math.abs(n.dq) + Math.abs(n.dr)) - (Math.abs(m.dq) + Math.abs(m.dr)); });
+  var sign = function (v) { return v > 0 ? '<span style="color:var(--ok)">+' + v + '</span>' : (v < 0 ? '<span style="color:var(--err)">' + v + '</span>' : '0'); };
+  var head = '<p class="tiny">对比：' + esc(snapTime(a)) + '（' + esc(a.note || a.kind) + '）→ ' + esc(snapTime(b)) + '（' + esc(b.note || b.kind) + '）。共 <b>' + diffs.length + '</b> 名学生的数据发生变化；绿色为增加、红色为减少。</p>';
+  if (!diffs.length) { out.innerHTML = head + '<p class="muted">两个版本的学生数据完全一致。</p>'; return; }
+  var table = '<table style="width:100%;border-collapse:collapse;font-size:13px">' +
+    '<tr style="text-align:left;border-bottom:1px solid var(--line)"><th>姓名</th><th>班级</th>' +
+    '<th>总题量 旧→新</th><th>变化</th><th>答对 旧→新</th><th>变化</th><th>正确率 旧→新</th><th>变化</th></tr>' +
+    diffs.map(function (d) {
+      return '<tr style="border-bottom:1px solid var(--line)"><td>' + esc(d.name) + '</td><td>' + esc(d.cls) + '</td>' +
+        '<td>' + d.x.qs + ' → ' + d.y.qs + '</td><td>' + sign(d.dq) + '</td>' +
+        '<td>' + d.x.ok + ' → ' + d.y.ok + '</td><td>' + sign(d.dok) + '</td>' +
+        '<td>' + d.x.rate + '% → ' + d.y.rate + '%</td><td>' + sign(d.dr) + '</td></tr>';
+    }).join('') + '</table>';
+  out.innerHTML = head + table;
+}
+
 /* ---------------- 启动 ---------------- */
-if (sessionStorage.getItem('mzzk_teacher') === '1') enter();
+(function () {
+  var u = sessionStorage.getItem('mzzk_teacher');
+  if (u && AUTH_ACCOUNTS[u]) {
+    AUTH = loadAuth(u);
+    enter();
+  }
+})();
 </script>
 </body>
 </html>

@@ -115,12 +115,63 @@ var DB = {
     });
   },
 
+  /* ---------- 学情统计快照（存档） ----------
+     每次存档把当前账号可见的全体学生统计快照写入一行；快照只做留痕/查看/对比，
+     不参与任何判分或排名，也不反向改写原始作答记录。按 owner(账号)/school 隔离。 */
+  saveSnapshot: function (o) {
+    var c = cloudInit(); if (!c) return Promise.resolve(null);
+    return c.database.from('stat_snapshots').insert({
+      owner: o.owner || '', school: o.school || '', kind: o.kind || 'manual',
+      note: o.note || '', student_count: o.student_count || 0,
+      total_q: o.total_q || 0, total_ok: o.total_ok || 0,
+      payload: o.payload || []
+    }).select().then(function (r) { return r.error ? null : ((r.data && r.data[0]) || null); });
+  },
+  snapshots: function (opt) {
+    var c = cloudInit(); if (!c) return Promise.resolve([]);
+    opt = opt || {};
+    var q = c.database.from('stat_snapshots')
+      .select('id,snap_at,owner,school,kind,note,student_count,total_q,total_ok,payload')
+      .order('snap_at', { ascending: false }).limit(opt.limit || 100);
+    if (opt.school) q = q.eq('school', opt.school);
+    if (opt.owner) q = q.eq('owner', opt.owner);
+    return q.then(function (r) { return r.error ? [] : (r.data || []); });
+  },
+  delSnapshot: function (id) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.from('stat_snapshots').delete().eq('id', id)
+      .then(function (r) { return !r.error; });
+  },
+
   /* ---------- 成绩记录 ---------- */
   addRecord: function (rec) {
     var c = cloudInit(); if (!c) return Promise.resolve(null);
     return c.database.from('records').insert(rec).select()
       .then(function (r) { return r.error ? null : (r.data && r.data[0]) || null; });
   },
+  /* 全量分页拉取（每页 1000 行，带唯一键排序防漂移）；PK 统计与总合格率同口径 */
+  recordsAll: function (opt) {
+    opt = opt || {};
+    var c = cloudInit(); if (!c) return Promise.resolve([]);
+    var PAGE = 1000, out = [];
+    function step(from) {
+      var q = c.database.from('records').select('*')
+        .order('done_at', { ascending: false }).order('id', { ascending: false })
+        .range(from, from + PAGE - 1);
+      if (opt.sid) q = q.eq('sid', opt.sid);
+      if (opt.cls) q = q.eq('cls', opt.cls);
+      if (opt.kind) q = q.eq('kind', opt.kind);
+      return q.then(function (r) {
+        if (r.error) return out;
+        var rows = r.data || [];
+        out = out.concat(rows);
+        if (rows.length < PAGE) return out;
+        return step(from + PAGE);
+      });
+    }
+    return step(0);
+  },
+  /* 成绩记录（单次上限，兼容旧调用） */
   records: function (opt) {
     opt = opt || {};
     var c = cloudInit(); if (!c) return Promise.resolve([]);

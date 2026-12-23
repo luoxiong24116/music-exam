@@ -51,10 +51,16 @@ vm.createContext(sandbox);
 vm.runInContext(load('js/paper-editor.js'), sandbox);
 const PE = sandbox.PaperEditor;
 
+
+function PAPERS_TITLES_OK(ps){
+  const want={M13:'七上模拟卷',M14:'七下模拟卷',M15:'八上模拟卷',M16:'八下模拟卷',M17:'九上模拟卷'};
+  return Object.keys(want).every(id=>{const p=ps.find(x=>x.id===id);return p&&p.title===want[id];});
+}
 console.log('== 1. 载入与数据准备 ==');
 ok(!!PE, 'PaperEditor 已暴露');
 const papers = PE.getPapers();
-ok(papers.length === 10, '载入 10 套卷（实际 ' + papers.length + '）');
+ok(papers.length === 17, '载入 17 套卷（10 套真题结构 + M11/M12 + M13~M17 按册模拟卷，实际 ' + papers.length + '）');
+ok(PAPERS_TITLES_OK(papers), 'M13~M17 标题依次为七上/七下/八上/八下/九上模拟卷');
 ok(papers[0].passages.length === 8, '第 1 套含 8 段音频');
 ok(papers[0].passages.reduce((a,g)=>a+g.qs.length,0) === 24, '第 1 套含 24 小题（数据实际值）');
 

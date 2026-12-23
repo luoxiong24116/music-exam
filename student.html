@@ -136,6 +136,7 @@
   .auprog i{display:block;height:100%;width:0;background:var(--blue);border-radius:8px}
   .autime{font-size:12px;color:var(--tx3);margin-top:4px;font-variant-numeric:tabular-nums}
   .hint{margin-top:10px;font-size:13.5px;background:var(--warn-l);border:1px dashed #e8cf95;color:#7a5200;border-radius:11px;padding:9px 12px}
+  .indep-tip{margin-top:12px;background:linear-gradient(180deg,#f7f9ff,#fff);border:1px solid var(--line);border-radius:var(--ios-r);padding:11px 14px;font-size:13.5px;font-weight:700;color:var(--pri-d)}
 
   .sq{border:1px solid var(--line);border-radius:var(--ios-r-md);padding:14px;margin-top:12px;background:#fff}
   .sq-h{font-size:12.5px;font-weight:700;color:var(--pri-d);background:var(--pri-l);display:inline-block;padding:2px 9px;border-radius:20px;margin-bottom:8px}
@@ -785,7 +786,7 @@
 <script src="js/pet.js?v=20261223"></script>
 <script src="js/pk.js?v=20261223"></script>
 <script src="js/qbank.js?v=20261217"></script>
-<script src="js/papers2.js?v=20261218"></script>
+<script src="js/papers2.js?v=20261223"></script>
 <script src="js/scoreq.js?v=20261222"></script>
 <script src="js/meterq.js?v=20261218"></script>
 <script src="js/notation.js?v=20261218"></script>
@@ -1315,7 +1316,7 @@ function wrongUnits(){
     var g = byP[key];
     var qs = g.idx.map(function(i){ return cloneQ(g.p.passages[g.pi].qs[i], i); });
     out.push({ type:'group', id:key, bk:'', maxPlay:0,
-      title:(g.p.title || '模考卷') + ' · 第 ' + (g.pi + 1) + ' 段音频',
+      title:(g.p.title || '模考卷') + ' · 第 ' + (g.pi + 1) + (g.au ? ' 段音频' : ' 题'),
       au:g.au || null, kp:uniq(qs.map(function(q){ return q.kp; }).filter(Boolean)), qs:qs });
   });
   return out;
@@ -1527,10 +1528,14 @@ function renderPapers(){
 function startPaper(pid, exam){
   var p = PP.filter(function(x){ return x.id === pid; })[0];
   if (!p) { alert('未找到该试卷'); return; }
+  var auNo = 0, inNo = 0;
   var units = p.passages.map(function(ps,i){
+    var hasAu = !!ps.au;
+    if (hasAu) auNo++; else inNo++;
     return {
       type:'group', id:p.id+'_P'+(i+1), bk:'', maxPlay:3,
-      title:'第 '+(i+1)+' 段音频', au:ps.au || null,
+      title: hasAu ? ('第 ' + auNo + ' 段音频') : ('第 ' + inNo + ' 题（独立题）'),
+      auNo: hasAu ? auNo : 0, au:ps.au || null,
       kp:uniq(ps.qs.map(function(q){ return q.kp; }).filter(Boolean)),
       qs:ps.qs.map(function(q,j){ return cloneQ(q,j); })
     };
@@ -1604,8 +1609,9 @@ function startExam(eid){
 var paceTimer = null;
 function paceOn(){ return !!(window.PACING && PACING.enabled(S) && !(ME && ME.paceExempt)); }
 function nextLabel(u){
-  return (S.idx === S.units.length - 1) ? '完成' : (u.type === 'group' ? '下一题组' : '下一题');
+  return (S.idx === S.units.length - 1) ? '完成' : ((u.type === 'group' && u.au) ? '下一题组' : '下一题');
 }
+function submitLabel(u){ return (u.type === 'group' && u.au) ? '提交本题组' : '提交'; }
 function paceLeft(u){
   if (!paceOn() || !u) return 0;
   var need = (u._paceSec == null) ? PACING.unitSeconds(u) : u._paceSec;
@@ -1615,7 +1621,7 @@ function paceLeft(u){
 function restorePaceButtons(u){
   var bN = $('btnNext'), bS = $('btnSubmit');
   if (bN) { bN.disabled = false; bN.textContent = nextLabel(u); }
-  if (bS) { bS.disabled = !!u._done; bS.textContent = (u.type === 'group' ? '提交本题组' : '提交'); }
+  if (bS) { bS.disabled = !!u._done; bS.textContent = submitLabel(u); }
 }
 function startPaceUI(u){
   if (paceTimer) { clearInterval(paceTimer); paceTimer = null; }
@@ -1700,13 +1706,13 @@ function renderUnit(){
   $('btnPrev').disabled = S.idx === 0;
   $('btnNext').disabled = false;   /* 不置灰：未答完点它给提示，避免「点了没反应」 */
   $('btnNext').textContent = nextLabel(u);
-  $('btnSubmit').textContent = u.type === 'group' ? '提交本题组' : '提交';
+  $('btnSubmit').textContent = submitLabel(u);
   $('btnSubmit').disabled = u._done;
   updateSubmitState();
   $('qBody').innerHTML = (u.type === 'group') ? htmlGroup(u) : htmlSingle(u);
   bindUnit(u);
   startTimerUI();
-  if (u.type === 'group') armHint(u);
+  if (u.type === 'group' && u.au) armHint(u);
   $('qProg').style.width = Math.round((S.idx + (u._done?1:0))/S.units.length*100) + '%';
   if (u._done && S.answered[S.idx]) restoreJudged(u);
   startPaceUI(u);
@@ -1714,20 +1720,27 @@ function renderUnit(){
 
 function htmlGroup(u){
   var au = u.au || {};
-  var h = '<div class="card" style="margin-top:12px">'+
-    '<div class="audio"><div class="aurow">'+
-      '<button class="playbtn" id="btnPlay">▶</button>'+
-      '<div class="aumeta"><div class="t">音频片段 '+(S.idx+1)+'</div>'+
-      '<div class="s" id="auCnt">'+(u.maxPlay ? ('可听 3 遍 · 已听 0 次') : '可反复播放 · 已听 0 次')+'</div></div>'+
-    '</div>'+
-    '<div class="auprog"><i id="auBar"></i></div>'+
-    '<div class="autime" id="auTime">00:00 / 00:00</div>'+
-    '<audio id="auEl" preload="auto" src="'+esc(encodeURI(au.file||''))+'"></audio>'+
-    '<div id="hintWrap"></div>'+
-    '</div>';
+  var hasAu = !!u.au;
+  var h = '';
+  if (hasAu) {
+    h += '<div class="card" style="margin-top:12px">'+
+      '<div class="audio"><div class="aurow">'+
+        '<button class="playbtn" id="btnPlay">▶</button>'+
+        '<div class="aumeta"><div class="t">音频片段 '+(u.auNo || (S.idx+1))+'</div>'+
+        '<div class="s" id="auCnt">'+(u.maxPlay ? ('可听 3 遍 · 已听 0 次') : '可反复播放 · 已听 0 次')+'</div></div>'+
+      '</div>'+
+      '<div class="auprog"><i id="auBar"></i></div>'+
+      '<div class="autime" id="auTime">00:00 / 00:00</div>'+
+      '<audio id="auEl" preload="auto" src="'+esc(encodeURI(au.file||''))+'"></audio>'+
+      '<div id="hintWrap"></div>'+
+      '</div>';
+  } else {
+    h += '<div class="indep-tip">📘 独立题 · 本题无需听音频，直接作答</div>';
+  }
   u.qs.forEach(function(q,i){
+    var qhead = hasAu ? ('第 '+(i+1)+' 小题') : (q.t ? typeName(q.t) : '独立题');
     h += '<div class="sq" data-qi="'+i+'">'+
-      '<div class="sq-h">第 '+(i+1)+' 小题</div>'+
+      '<div class="sq-h">'+esc(qhead)+'</div>'+
       '<div class="qtext">'+esc(q.q)+'</div>'+
       qimgHtml(q)+
       scoreHtml(q)+
@@ -1736,7 +1749,7 @@ function htmlGroup(u){
       '<div id="exp'+i+'"></div>'+
     '</div>';
   });
-  h += '</div>';
+  if (hasAu) h += '</div>';
   return h;
 }
 function htmlSingle(u){
@@ -2163,7 +2176,7 @@ document.addEventListener('keydown', function(e){
   var u = S.units[S.idx];
   if (e.key === 'ArrowLeft') { prevUnit(); return; }
   if (e.key === 'ArrowRight') { nextUnit(); return; }
-  if (e.key === ' ') { e.preventDefault(); if (u.type === 'group') togglePlay(); return; }
+  if (e.key === ' ') { if (u.type === 'group' && u.au) { e.preventDefault(); togglePlay(); } return; }
   if (/^[1-8]$/.test(e.key)) {
     var n = parseInt(e.key,10) - 1;
     var qi = 0;

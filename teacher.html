@@ -228,8 +228,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
 <script src="js/cloud.js?v=20261223"></script>
 <script src="js/petdata.js?v=20261218"></script>
 <script src="js/qbank.js?v=20261217"></script>
-<script src="js/papers2.js?v=20261218"></script>
-<script src="js/paper-editor.js?v=20261218"></script>
+<script src="js/papers2.js?v=20261223"></script>
+<script src="js/paper-editor.js?v=20261223"></script>
 <script src="js/grading.js?v=20261218"></script>
 <script src="js/pacing.js?v=20261218"></script>
 <script>
@@ -2103,9 +2103,12 @@ var EX_PAPERS = [];
 function exPaperList() {
   var list = [];
   try { list = (window.PaperEditor && PaperEditor.getPapers()) || []; } catch (e) { list = []; }
-  if (!list.length && typeof PAPERS2 !== 'undefined') list = PAPERS2;
-  /* 合并云端已加载到 PaperEditor 的卷（loadCloud 会把云端行 push 进 ED.papers） */
-  if (window.PaperEditor && PaperEditor.getPapers().length) list = PaperEditor.getPapers();
+  var base = (typeof PAPERS2 !== 'undefined' && PAPERS2) ? PAPERS2 : [];
+  if (!list.length) return base;
+  /* 浏览器里可能残留旧草稿（不含本地新增的卷）：把底稿里有、编辑列表里没有的卷补进来 */
+  var seen = {};
+  list.forEach(function (p) { if (p && p.id) seen[p.id] = 1; });
+  base.forEach(function (p) { if (p && p.id && !seen[p.id]) list.push(p); });
   return list;
 }
 function exPaperOptions(list) {
@@ -2139,7 +2142,7 @@ function renderEx() {
     '<input id="ex-dur" type="number" value="45" style="width:90px" title="时长（分钟，默认45）">' +
     '<input id="ex-dead" type="datetime-local" style="width:200px">' +
     '<button class="btn" id="ex-go">下发</button></div>' +
-    '<p class="tiny" style="margin-top:8px">按学校选择班级下发，仅该班学生在学生端「老师下发的模拟卷」中可见；选择「全体学生」则所有学校可见。时长默认 45 分钟，到截止时间自动结束。10 套模拟卷只能由教师在此下发，学生端不提供自由入口。</p></div>' +
+    '<p class="tiny" style="margin-top:8px">按学校选择班级下发，仅该班学生在学生端「老师下发的模拟卷」中可见；选择「全体学生」则所有学校可见。时长默认 45 分钟，到截止时间自动结束。模拟卷只能由教师在此下发，学生端不提供自由入口。</p></div>' +
 
     '<div class="card"><h2>已下发的考试</h2>' +
     (ST.exams.length ? ST.exams.map(function (e) {

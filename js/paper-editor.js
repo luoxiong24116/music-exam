@@ -50,7 +50,13 @@
     /* 本地未同步草稿优先（刷新不丢改动） */
     try {
       var draft = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
-      if (Array.isArray(draft) && draft.length) { ED.papers = draft; ED.dirty = true; }
+      if (Array.isArray(draft) && draft.length) {
+        /* 旧草稿可能缺本地底稿里新增的卷（如 M13~M17 七上/七下…模拟卷），补进来 */
+        var have = {};
+        draft.forEach(function (p) { if (p && p.id) have[p.id] = 1; });
+        base.forEach(function (p) { if (p && p.id && !have[p.id]) draft.push(deep(p)); });
+        ED.papers = draft; ED.dirty = true;
+      }
     } catch (e) {}
     ED.cur = ED.papers.length ? ED.papers[0].id : '';
     return ED.papers;
@@ -94,7 +100,7 @@
       var sync = ED.cloudMeta[p.id] ? '<span class="pe-tag ok">已同步</span>' : '<span class="pe-tag">本地</span>';
       return '<button class="pe-item ' + (p.id === ED.cur ? 'on' : '') + '" data-pid="' + esc(p.id) + '">' +
         '<b>' + esc(p.title || ('模拟卷 ' + (i + 1))) + '</b>' +
-        '<span class="pe-meta">' + (p.passages ? p.passages.length : 0) + ' 段音频 · ' + n + ' 小题 · ' + (p.limitMin || 25) + ' 分钟 ' + sync + '</span>' +
+        '<span class="pe-meta">' + (p.passages ? p.passages.filter(function (g) { return g.au; }).length : 0) + ' 段音频 · ' + n + ' 小题 · ' + (p.limitMin || 25) + ' 分钟 ' + sync + '</span>' +
         '</button>';
     }).join('') + '<button class="pe-add" id="pe-add-paper">+ 新增空白卷</button>';
     box.querySelectorAll('.pe-item').forEach(function (b) {
@@ -289,7 +295,7 @@
       '<h2 style="text-align:center">' + esc(p.title) + '</h2>' +
       '<p style="text-align:center;font-size:13px">' + esc(p.desc) + ' · 满分 ' + p.totalScore + ' 分 · 限时 ' + p.limitMin + ' 分钟</p>';
     (p.passages || []).forEach(function (g, gi) {
-      h += '<h3>第 ' + (gi + 1) + ' 段音频：' + esc(g.song || '') + '</h3>';
+      h += '<h3>' + (g.au ? ('第 ' + (gi + 1) + ' 段音频：' + esc(g.song || '')) : ('第 ' + (gi + 1) + ' 题（独立题）')) + '</h3>';
       (g.qs || []).forEach(function (q, qi) {
         h += '<p>' + (qi + 1) + '. ' + esc(q.q) + '</p><div style="margin-left:2em">' +
           (q.op || []).map(function (o, i) { return 'ABCD'[i] + '. ' + esc(o); }).join('　') + '</div>';

@@ -225,7 +225,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261222"></script>
+<script src="js/cloud.js?v=20261223"></script>
 <script src="js/petdata.js?v=20261218"></script>
 <script src="js/qbank.js?v=20261217"></script>
 <script src="js/papers2.js?v=20261218"></script>
@@ -1895,7 +1895,7 @@ function renderKb() {
 
     /* ---- 宠物经验排行榜（按班级筛选，复用 KB.cls） ---- */
     '<div class="card"><h2>🐾 宠物成长排行榜</h2><div class="scroll"><table><thead><tr>' +
-    '<th>排名</th><th>姓名</th><th>班级</th><th>宠物</th><th>等级</th><th>成长值(答对题)</th><th>积分</th><th>亲密度</th><th>连续打卡</th><th>战绩</th><th>操作</th>' +
+    '<th>排名</th><th>姓名</th><th>班级</th><th>宠物</th><th>等级</th><th>成长值(答对题)</th><th>积分</th><th>今日亲密度</th><th>连续打卡</th><th>战绩</th><th>操作</th>' +
     '</tr></thead><tbody>' +
     (function () {
       var pets = ST.pets.filter(function (p) { return !KB.cls || p.cls === KB.cls; })
@@ -1910,7 +1910,7 @@ function renderKb() {
           '<td>' + (sp ? sp.emoji + ' ' + sp.name : '—') + '</td>' +
           '<td>' + (isMax ? '👑' : '') + 'Lv' + (lv + 1) + ' ' + (typeof PET_LEVEL_NAMES !== 'undefined' ? PET_LEVEL_NAMES[lv] : '') + '</td>' +
           '<td>' + (p.exp || 0) + (isMax ? ' 🏆' : '') + '</td><td>' + (p.coins || 0) + '</td>' +
-          '<td>' + (p.affection || 0) + '</td>' +
+          '<td>' + ((typeof localDate === 'function' && p.aff_date === localDate()) ? (p.affection || 0) : 0) + ' / 100</td>' +
           '<td>' + (p.checkin_days || 0) + ' 天</td>' +
           '<td>' + (p.pk_win || 0) + '胜 ' + (p.pk_lose || 0) + '负</td>' +
           '<td><button class="sm" onclick="openReward(\'' + esc(p.sid) + '\',\'' + esc(p.name) + '\')">🎁 奖励</button></td></tr>';

@@ -348,6 +348,31 @@
   @keyframes pkAttack{0%{transform:translateX(0) scale(1)}40%{transform:translateX(20px) scale(1.15)}100%{transform:translateX(0) scale(1)}}
   @keyframes pkHurt{0%{transform:translateX(0)}25%{transform:translateX(-10px);filter:drop-shadow(0 0 14px #FF453A)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}100%{transform:translateX(0)}}
   @keyframes pkReady{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  /* ===== PK 宠物互动：气泡 / 互动按钮 / 更多动作 ===== */
+  .battle-pet .sprite{cursor:pointer}
+  .battle-say{position:absolute;bottom:96px;left:50%;transform:translateX(-50%) translateY(4px) scale(.9);background:#fff;color:var(--tx);
+    font-size:12px;font-weight:700;padding:5px 11px;border-radius:13px;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.18);
+    opacity:0;pointer-events:none;transition:opacity .18s var(--ios-ease),transform .18s var(--ios-ease);z-index:6}
+  .battle-say.show{opacity:1;transform:translateX(-50%) translateY(-4px) scale(1)}
+  .battle-say::after{content:'';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#fff;border-bottom:0}
+  .battle-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 2px;position:relative;z-index:3}
+  .battle-acts .bact{background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700;
+    color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer;transition:transform .12s var(--ios-ease),border-color .12s}
+  .battle-acts .bact:active{transform:scale(.93);border-color:var(--pri)}
+  .battle-pet.taunt .sprite{animation:pkTaunt .65s ease}
+  @keyframes pkTaunt{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-12px) rotate(-10deg)}50%{transform:translateY(0) rotate(8deg)}75%{transform:translateY(-6px) rotate(-4deg)}}
+  .battle-pet.cheer .sprite{animation:pkCheer .7s ease}
+  @keyframes pkCheer{0%,100%{transform:translateY(0) scale(1)}20%{transform:translateY(-16px) scale(1.1) rotate(-6deg)}45%{transform:translateY(0) scale(1)}70%{transform:translateY(-10px) scale(1.06) rotate(6deg)}}
+  .battle-pet.spin .sprite{animation:pkSpin .85s ease}
+  @keyframes pkSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(1.14)}100%{transform:rotate(360deg) scale(1)}}
+  .battle-pet.guard .sprite{animation:pkGuard .7s ease}
+  @keyframes pkGuard{0%,100%{transform:scale(1);filter:drop-shadow(0 8px 10px rgba(0,0,0,.2))}40%{transform:scale(1.08,.94);filter:drop-shadow(0 0 14px #60A5FA)}}
+  .battle-pet.laugh .sprite{animation:pkLaugh .55s ease}
+  @keyframes pkLaugh{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-8px) rotate(6deg)}50%{transform:translateY(0)}75%{transform:translateY(-5px) rotate(-6deg)}}
+  .battle-pet.sad .sprite{animation:pkSad .65s ease}
+  @keyframes pkSad{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(6px) rotate(8deg) scale(.94)}60%{transform:translateY(4px) rotate(-6deg) scale(.96)}}
+  .battle-pet.combo .sprite{animation:pkCombo .75s ease;filter:drop-shadow(0 0 16px #FFD60A) drop-shadow(0 8px 10px rgba(0,0,0,.2))}
+  @keyframes pkCombo{0%{transform:scale(1)}30%{transform:scale(1.22) rotate(-4deg)}60%{transform:scale(1.1) rotate(4deg)}100%{transform:scale(1)}}
   .battle-vs{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35);z-index:1}
   .battle-fx{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:40px;font-weight:900;z-index:5;pointer-events:none;opacity:0}
   .battle-fx.show{animation:pkFx .9s ease forwards}
@@ -455,7 +480,7 @@
     <div class="card">
       <button class="btn sm ghost" data-go="home">← 返回</button>
       <h1 class="h1" style="margin:10px 0 4px">选一只宠物陪你学习 🐾</h1>
-      <p class="sub">选好后它会以会动的 3D 形象陪你学习：答对题目就长大，点它摸摸头每天可加 5 点亲密度。</p>
+      <p class="sub">选好后它会以会动的 3D 形象陪你学习：答对题目就长大，点它摸摸头每天可加 5 点亲密度（今日亲密度每天上限 100，次日清零）。</p>
       <div class="pet-pick" id="petPickList"></div>
       <div style="text-align:center;margin-top:16px">
         <button class="btn" onclick="Pet.choose(PET_SPECIES[Math.floor(Math.random()*PET_SPECIES.length)].id);goHome()">🎲 帮我随机选</button>
@@ -642,13 +667,15 @@
       </div>
       <div class="battle-stage">
         <div class="battle-pet me" id="btlMePet">
-          <div class="sprite" id="btlMeSprite">🐱</div>
+          <div class="battle-say" id="btlMeSay"></div>
+          <div class="sprite" id="btlMeSprite" title="点我互动" onclick="PK.act('cheer')">🐱</div>
           <div class="ground"></div>
           <div class="nm2" id="btlMePetName">我的宠物</div>
         </div>
         <div class="battle-vs">VS</div>
         <div class="battle-pet opp" id="btlOppPet">
-          <div class="sprite" id="btlOppSprite">🐶</div>
+          <div class="battle-say" id="btlOppSay"></div>
+          <div class="sprite" id="btlOppSprite" title="点我互动" onclick="PK.act('taunt')">🐶</div>
           <div class="ground"></div>
           <div class="nm2" id="btlOppPetName">对手宠物</div>
         </div>
@@ -657,6 +684,12 @@
       <div class="battle-msgbar" id="btlMsg"><span class="muted">对战准备中…</span></div>
     </div>
 
+    <div class="battle-acts" id="btlActs">
+      <button class="bact" type="button" onclick="PK.act('cheer')">📣 加油</button>
+      <button class="bact" type="button" onclick="PK.act('taunt')">😜 挑衅</button>
+      <button class="bact" type="button" onclick="PK.act('spin')">🌀 转圈</button>
+      <button class="bact" type="button" onclick="PK.act('guard')">🛡️ 防御</button>
+    </div>
     <div class="battle-turn" id="btlTurn"><span class="turn-pill">准备中…</span></div>
     <div class="battle-question" id="btlQuestion"></div>
   </section>
@@ -711,7 +744,7 @@
 </div>
 
 <!-- 宠物陪伴挂件：点身体摸头、点名字/Lv开小屋 -->
-<div id="petFab" class="pet-fab hide" title="点宠物摸摸头（每天最多+5亲密度），点名字打开小屋">
+<div id="petFab" class="pet-fab hide" title="点宠物摸摸头（每天最多+5亲密度，亲密度每天上限100、次日清零），点名字打开小屋">
   <div class="pet-bubble" id="petBubble"></div>
   <div class="pet-body" id="petBody" onclick="Pet.pat()">
     <svg class="pet-ring" viewBox="0 0 64 64" aria-hidden="true">
@@ -744,13 +777,13 @@
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261222"></script>
-<script src="js/pass-rate.js?v=20261222"></script>
+<script src="js/cloud.js?v=20261223"></script>
+<script src="js/pass-rate.js?v=20261223"></script>
 <script src="js/petdata.js?v=20261218"></script>
 <script src="js/three.min.js?v=20261218"></script>
 <script src="js/pet3d.js?v=20261218"></script>
-<script src="js/pet.js?v=20261222"></script>
-<script src="js/pk.js?v=20261222"></script>
+<script src="js/pet.js?v=20261223"></script>
+<script src="js/pk.js?v=20261223"></script>
 <script src="js/qbank.js?v=20261217"></script>
 <script src="js/papers2.js?v=20261218"></script>
 <script src="js/scoreq.js?v=20261222"></script>
@@ -909,7 +942,12 @@ function goBack(){
     return;
   }
   if (screen === 'result') { if (window.PK && PK.stopPoll) PK.stopPoll(); NAV_STACK = []; goHome(); return; }
-  if (screen === 'battle') { if (window.PK && PK.stopPoll) PK.stopPoll(); NAV_STACK = []; show('pk'); return; }
+  if (screen === 'battle') {
+    if (window.PK && PK.stopPoll) PK.stopPoll();
+    NAV_STACK = [];
+    if (window.PK && PK.lobby) PK.lobby(); else show('pk');   /* 返回大厅时重新拉取，准确率/答题数实时更新 */
+    return;
+  }
   if (screen === 'home' || screen === 'login') {
     /* 根界面：回到门户（选择学生端/教师端） */
     location.href = 'index.html' + location.search;

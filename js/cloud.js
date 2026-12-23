@@ -271,12 +271,14 @@ var DB = {
     }).then(function (r) { return r.error ? null : r.data; });
   },
   /* 里程碑 / 亲密度 / 每日进度 持久化（纯展示字段，直接 update） */
-  setMilestones: function (sid, milestones, affection, dailyCount, dailyDate) {
+  setMilestones: function (sid, milestones, affection, dailyCount, dailyDate, affDate) {
     var c = cloudInit(); if (!c) return Promise.resolve(false);
-    return c.database.from('pets').update({
+    var row = {
       milestones: milestones || [], affection: affection || 0,
       daily_count: dailyCount || 0, daily_date: dailyDate || ''
-    }).eq('sid', sid).then(function (r) { return !r.error; });
+    };
+    if (affDate !== undefined) row.aff_date = affDate || '';
+    return c.database.from('pets').update(row).eq('sid', sid).then(function (r) { return !r.error; });
   },
   /* 打卡：更新连续天数与日期（经验增量用 applyRewards 另调，这里只改日期字段） */
   setCheckin: function (sid, days, total, today, dExp, txid) {

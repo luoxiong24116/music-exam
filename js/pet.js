@@ -25,7 +25,7 @@ var Pet = (function () {
     return {
       v: PET_DATA_VERSION, sid: sid, name: '', cls: '', species: '', exp: 0, coins: 0, stage: 0,
       correct_total: 0, total_answered: 0, practice_rounds: 0, pk_quota: 0,
-      affection: 0, daily_count: 0, daily_date: '', milestones: [],
+      affection: 0, aff_date: '', daily_count: 0, daily_date: '', milestones: [],
       pat_date: '', pat_count: 0,
       checkin_days: 0, checkin_total: 0, last_checkin: '',
       pk_win: 0, pk_lose: 0, pk_draw: 0, pk_streak: 0,
@@ -48,6 +48,9 @@ var Pet = (function () {
     b.exp = Math.max(0, +b.exp || 0);
     b.coins = Math.max(0, +b.coins || 0);
     b.affection = Math.max(0, Math.min(PET_MAX_AFFECTION, +b.affection || 0));
+    /* 亲密度按日清零：每天 0 点重新累计（每日上限 100） */
+    var affToday = localDate();
+    if (b.aff_date !== affToday) { b.affection = 0; b.aff_date = affToday; }
     b.stage = stageFor(b.exp);
     if (!Array.isArray(b.badges)) b.badges = [];
     if (!Array.isArray(b.milestones)) b.milestones = [];
@@ -84,8 +87,13 @@ var Pet = (function () {
           });
           return;
         }
+        var staleAff = (remote.aff_date || '') !== localDate();
         state = normalize(remote);
         saveLocal(state);
+        if (staleAff) {
+          /* 把「今日亲密度已清零」同步到云端（纯展示字段，直接更新） */
+          DB.setMilestones(sid, state.milestones, 0, state.daily_count, state.daily_date, state.aff_date).catch(function () {});
+        }
         if (cb) cb(state);
       }).catch(function () { if (cb) cb(state); });
     });
@@ -156,6 +164,8 @@ var Pet = (function () {
   function commitSession(o) {
     if (!state || !o) return null;
     var dExp = o.dExp || 0, dCoins = o.dCoins || 0, correct = o.correct || 0, dAff = o.dAff || 0, dTotal = o.total || 0;
+    var today = localDate();
+    if (state.aff_date !== today) { state.affection = 0; state.aff_date = today; }
     var oldLv = stageFor(state.exp);
     state.exp += dExp;
     state.coins += dCoins;
@@ -169,7 +179,6 @@ var Pet = (function () {
       if (state.correct_total >= m && state.milestones.indexOf(m) < 0) { state.milestones.push(m); freshMile.push(m); }
     });
     /* 每日目标：仅当今日计数从阈值以下跨过阈值时发一次奖（不依赖额外持久化字段） */
-    var today = localDate();
     if (state.daily_date !== today) { state.daily_date = today; state.daily_count = 0; }
     var dailyBefore = state.daily_count;
     state.daily_count += correct;
@@ -203,8 +212,10 @@ var Pet = (function () {
   function buy(foodId) {
     var f = PET_FOODS.filter(function (x) { return x.id === foodId; })[0];
     if (!f || !state) return false;
+    var today = localDate();
+    if (state.aff_date !== today) { state.affection = 0; state.aff_date = today; saveLocal(state); }
     if (state.coins < f.price) { toastPet('积分不够，再答对几题吧～'); return false; }
-    if (state.affection >= PET_MAX_AFFECTION) { toastPet('亲密度已经满啦！'); return false; }
+    if (state.affection >= PET_MAX_AFFECTION) { toastPet('今天的亲密度已满 100 啦，明天再来喂我吧～'); return false; }
     var before = affectionAct(state.affection);
     state.coins -= f.price;
     state.affection = Math.min(PET_MAX_AFFECTION, state.affection + f.affection);
@@ -223,7 +234,7 @@ var Pet = (function () {
         .then(function (r) { if (r) { state = normalize(r); saveLocal(state); refresh(); } evalBadges(); })
         .catch(function () { queuePush(ev); });
     } else queuePush(ev);
-    toastPet('喂了' + f.emoji + f.name + '，亲密度 +' + f.affection + '！');
+    toastPet('喂了' + f.emoji + f.name + '，今日亲密度 +' + f.affection + '（' + state.affection + '/100）！');
     return true;
   }
   /* ---------- 打卡与徽章 ---------- */
@@ -265,7 +276,7 @@ var Pet = (function () {
   function flushBadges() {
     if (DB.ok() && state && state.badges.length) {
       DB.setBadges(sid, state.badges).catch(function () {});
-      DB.setMilestones(sid, state.milestones, state.affection, state.daily_count, state.daily_date).catch(function () {});
+      DB.setMilestones(sid, state.milestones, state.affection, state.daily_count, state.daily_date, state.aff_date).catch(function () {});
     }
   }
 
@@ -358,7 +369,7 @@ var Pet = (function () {
       '<div class="pet-track"><div class="pet-fill" style="width:' + pct + '%"></div></div>' +
       '<div class="tiny">' + (isMax ? '🏆 已达传说满级！' : ('再答 <b>' + remain + '</b> 题升到「' + levelName(lv + 1) + '」')) + '</div>' +
       '<div class="pet-track" style="margin-top:6px"><div class="pet-fill" style="width:' + Math.round(state.affection) + '%;background:linear-gradient(90deg,#f472b6,#fb7185)"></div></div>' +
-      '<div class="tiny">💞 亲密度 ' + state.affection + '/100 · 摸头 ' + patUsed() + '/' + PET_PAT_DAILY_MAX + '（每日上限） · 今日答对 ' + state.daily_count + '/' + PET_DAILY_GOAL + ' 题' + (state.daily_count >= PET_DAILY_GOAL ? ' ✅已达标' : '') + '</div>' +
+      '<div class="tiny">💞 今日亲密度 ' + state.affection + '/100（每天 0 点清零） · 摸头 ' + patUsed() + '/' + PET_PAT_DAILY_MAX + '（每日上限） · 今日答对 ' + state.daily_count + '/' + PET_DAILY_GOAL + ' 题' + (state.daily_count >= PET_DAILY_GOAL ? ' ✅已达标' : '') + '</div>' +
       '<div class="pet-tabs"><button class="pet-tab on" data-pt="food">🍖 食物</button>' +
       '<button class="pet-tab" data-pt="badge">🏅 成就</button></div>' +
       '<div class="pet-tabbody" id="petTabBody"></div>';
@@ -379,7 +390,7 @@ var Pet = (function () {
       body.innerHTML = PET_FOODS.map(function (f) {
         return '<button class="pet-food" onclick="Pet.buy(\'' + f.id + '\')">' + f.emoji + ' ' + f.name +
           '<span class="tiny">' + f.price + ' 分 / 💞+' + f.affection + '</span></button>';
-      }).join('') + '<div class="tiny" style="margin-top:6px">食物增加亲密度，解锁更多互动动作</div>';
+      }).join('') + '<div class="tiny" style="margin-top:6px">食物增加今日亲密度（每天上限 100，次日 0 点清零），解锁更多互动动作</div>';
     } else {
       body.innerHTML = '<div class="pet-badges">' + PET_BADGES.map(function (b) {
         var got = state.badges.some(function (x) { return (x.code || x) === b.code; });
@@ -407,6 +418,7 @@ var Pet = (function () {
     patTodayCount++;
     var today = localDate();
     if (state.pat_date !== today) { state.pat_date = today; state.pat_count = 0; }
+    if (state.aff_date !== today) { state.affection = 0; state.aff_date = today; saveLocal(state); }
     var used = patUsed();
     var inc = used < PET_PAT_DAILY_MAX ? Math.min(1, PET_PAT_DAILY_MAX - used) : 0;
     if (inc > 0 && state.affection < PET_MAX_AFFECTION) {
@@ -430,8 +442,9 @@ var Pet = (function () {
     }
     refresh();
     pat3d();
-    if (!inc || state.affection >= PET_MAX_AFFECTION) bubble('今天摸头亲密度已满，明天再来陪我吧～');
-    else bubble(petLine('pet'));
+    if (!inc || state.affection >= PET_MAX_AFFECTION) {
+      bubble(state.affection >= PET_MAX_AFFECTION ? '今天的亲密度已满 100 啦，明天再来陪我吧～' : '今天摸头次数用完啦，明天再来摸我吧～');
+    } else bubble(petLine('pet'));
     /* 连点彩蛋：只播特效，不再偷偷加亲密度 */
     if (patTodayCount >= 10) { patTodayCount = 0; egg(); }
   }

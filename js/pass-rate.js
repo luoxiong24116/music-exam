@@ -89,7 +89,7 @@
     loading = true;
     var local = localRecs(sid);
     var p = (window.DB && window.DB.ok && DB.ok())
-      ? DB.records({ sid: sid, limit: 20000 })
+      ? (DB.recordsAll ? DB.recordsAll({ sid: sid }) : DB.records({ sid: sid, limit: 20000 }))
       : Promise.resolve([]);
     return Promise.resolve(p).then(function (cloud) {
       H = sum(merge(cloud || [], local));

@@ -9,6 +9,8 @@
            答对 → 对手 -10 血；答错 → 自己 -10 血；血量归零即结束
    - 统计：对战作答由服务端结算时写入 records / 宠物累计，和外面口径一致
    - 奖励：胜 +10 经验 / 败 +3 / 平 +5（由服务端结算时发放）
+   - 互动：抢答命中/失误、对手作答、连击均有宠物动作+气泡；另有
+           加油/挑衅/转圈/防御 4 个互动按钮（纯表演，不影响血量与胜负）
    ========================================================================== */
 window.PK_MIN_TOTAL = 500;         /* 开启 PK 的累计答题门槛 */
 window.PK = (function () {
@@ -24,12 +26,75 @@ window.PK = (function () {
   var usedQids = {};         /* 本局已答过的 qid（避免重复出题） */
   var battleState = null;
   var settledShown = false;
+  var streak = 0;            /* 本次抢答连续答对计数 */
+  var idleTick = 0;          /* 轮询节拍（随机互动台词） */
 
   function me() { return window.ME || { sid: '', name: '', cls: '' }; }
   function byId(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function fmtT(ts) { try { var d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); } catch (e) { return ''; } }
   function inverse(r) { return r === 'win' ? 'lose' : r === 'lose' ? 'win' : 'draw'; }
+
+  /* ---------- 宠物互动动作 / 台词 / 气泡 ---------- */
+  var BATTLE_LINES = {
+    myOpen: ['抢答开始！看我速度！', '准备好了，先下手为强！', '手速与实力，我都要赢！'],
+    oppOpen: ['放马过来吧！', '我可不会让着你！', '看谁先答对！'],
+    meOk: ['抢到了！', '答对啦！', '漂亮！'],
+    meWrong: ['啊…手滑了', '这题有点难', '下次一定抢到！'],
+    meCombo: ['手感来了！', '再来再来！', '这就是节奏！'],
+    meComboHot: ['无人能挡！！', '状态拉满！', '继续连击！'],
+    oppHurt: ['哎呀！', '好痛！', '这题失手了…'],
+    oppLaugh: ['嘿嘿～', '抢不过我吧！', '再接再厉！'],
+    oppAttack: ['抢到啦！', '答对了，接招！', '这就是手速！'],
+    oppMiss: ['啊…又错了', '失误失误', '别得意太早！'],
+    oppTaunted: ['哼！别得意！', '你等着！', '可恶～'],
+    cheer: ['加油！加油！', '冲呀——！', '胜利属于我们！'],
+    taunt: ['有本事再来一题！', '哼哼，怕了吧～', '看招！'],
+    spin: ['转个圈圈给你看～', '风火轮启动！', '转呀转～'],
+    guard: ['铁壁防御！', '打不到我～', '稳住，我们能赢！'],
+    meIdle: ['稳住，下一题一定抢到！', '专注专注！', '别慌，按节奏来～'],
+    oppIdle: ['你在犹豫什么？', '我等你哦～', '手速呢？']
+  };
+  var ANIM_CLASSES = ['attack', 'hurt', 'taunt', 'cheer', 'spin', 'guard', 'laugh', 'sad', 'combo'];
+  function pickLine(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function hasCls(el, c) {
+    if (!el) return false;
+    if (el.classList && typeof el.classList.contains === 'function') return el.classList.contains(c);
+    return (' ' + (el.className || '') + ' ').indexOf(' ' + c + ' ') >= 0;
+  }
+  function hasAnim(el) {
+    if (!el) return false;
+    for (var i = 0; i < ANIM_CLASSES.length; i++) if (hasCls(el, ANIM_CLASSES[i])) return true;
+    return false;
+  }
+  function say(side, text) {
+    var el = byId(side === 'me' ? 'btlMeSay' : 'btlOppSay');
+    if (!el || !text) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(el._sayT);
+    el._sayT = setTimeout(function () { el.classList.remove('show'); }, 1700);
+  }
+  function setAnim(side, cls, ms) {
+    var el = byId(side === 'me' ? 'btlMePet' : 'btlOppPet');
+    if (!el) return;
+    ANIM_CLASSES.forEach(function (c) { if (c !== cls) el.classList.remove(c); });
+    el.classList.remove('ready');
+    void el.offsetWidth;
+    el.classList.add(cls);
+    clearTimeout(el._animT);
+    el._animT = setTimeout(function () {
+      el.classList.remove(cls);
+      if (battleState && !battleState.settled) el.classList.add('ready');
+    }, ms || 650);
+  }
+  function clearPetAnim() {
+    ['btlMePet', 'btlOppPet'].forEach(function (id) {
+      var el = byId(id); if (!el) return;
+      ANIM_CLASSES.forEach(function (c) { el.classList.remove(c); });
+      clearTimeout(el._animT);
+    });
+  }
 
   /* ---------- 统计（与主页「总合格率」同口径：按 records 累计） ---------- */
   function rateOf(t, c) {
@@ -320,6 +385,7 @@ window.PK = (function () {
       timeoutAsked = false;
       curQid = ''; curU = null; curQ = null; answering = false;
       usedQids = {};
+      streak = 0; idleTick = 0;
       battleState = c;
       var isA = side === 'a';
       var oppName = isA ? c.opponent_name : c.challenger_name;
@@ -348,6 +414,8 @@ window.PK = (function () {
       paintBattle(c, side);
       startPoll();
       askQuestion();
+      setTimeout(function () { if (battleState && !battleState.settled && watchingCid === cid) say('me', pickLine(BATTLE_LINES.myOpen)); }, 320);
+      setTimeout(function () { if (battleState && !battleState.settled && watchingCid === cid) say('opp', pickLine(BATTLE_LINES.oppOpen)); }, 1200);
     });
   }
 
@@ -384,10 +452,16 @@ window.PK = (function () {
       if (msgEl) msgEl.innerHTML = '双方同时作答 · 答错自己 -10 血 · 我方答对 <b>' + (myC || 0) + '</b> 题，对手答对 <b>' + (oppC || 0) + '</b> 题';
     }
 
-    /* 宠物动画：抢答模式双方都处于待命 */
+    /* 宠物状态：待命呼吸动画；结算时清掉所有临时动作，不打断抢答/互动动作 */
     var mePet = byId('btlMePet'), oppPet = byId('btlOppPet');
-    if (mePet) mePet.className = 'battle-pet me' + (c.settled ? '' : ' ready');
-    if (oppPet) oppPet.className = 'battle-pet opp' + (c.settled ? '' : ' ready');
+    if (mePet) {
+      if (c.settled) { mePet.classList.remove('ready'); clearPetAnim(); }
+      else if (!hasAnim(mePet)) mePet.classList.add('ready');
+    }
+    if (oppPet) {
+      if (c.settled) { oppPet.classList.remove('ready'); clearPetAnim(); }
+      else if (!hasAnim(oppPet)) oppPet.classList.add('ready');
+    }
   }
 
   /* ---------- 抢答出题 ---------- */
@@ -465,7 +539,19 @@ window.PK = (function () {
       }
     }
     fx(ok);
-    if (ok) attackOpp(); else hurtSelf();
+    if (ok) {
+      streak++;
+      attackOpp();
+      say('me', pickLine(streak >= 3 ? BATTLE_LINES.meComboHot : (streak >= 2 ? BATTLE_LINES.meCombo : BATTLE_LINES.meOk)));
+      if (streak >= 2) {
+        setAnim('me', 'combo', 750);
+        var fxEl = byId('btlFx'); if (fxEl) fxEl.textContent = '🔥×' + streak;
+      }
+    } else {
+      streak = 0;
+      hurtSelf();
+      say('me', pickLine(BATTLE_LINES.meWrong));
+    }
 
     DB.challengeTurn(watchingCid, mySide, ok, qid).then(function (c) {
       if (!c) { answering = false; Pet.toast('提交失败，请重试'); return; }
@@ -491,18 +577,27 @@ window.PK = (function () {
     setTimeout(function () { el.className = 'battle-fx'; }, 900);
   }
   function attackOpp() {
-    var p = byId('btlMePet'); if (p) { p.className = 'battle-pet me attack'; }
-    var o = byId('btlOppPet'); if (o) { o.className = 'battle-pet opp hurt'; }
-    setTimeout(function () {
-      var p2 = byId('btlMePet'); if (p2) p2.className = 'battle-pet me ready';
-      var o2 = byId('btlOppPet'); if (o2) o2.className = 'battle-pet opp ready';
-    }, 600);
+    setAnim('me', 'attack', 560);
+    setAnim('opp', 'hurt', 600);
+    say('opp', pickLine(BATTLE_LINES.oppHurt));
   }
   function hurtSelf() {
-    var p = byId('btlMePet'); if (p) p.className = 'battle-pet me hurt';
-    setTimeout(function () {
-      var p2 = byId('btlMePet'); if (p2) p2.className = 'battle-pet me ready';
-    }, 600);
+    setAnim('me', 'hurt', 600);
+    setAnim('opp', 'laugh', 560);
+    say('opp', pickLine(BATTLE_LINES.oppLaugh));
+  }
+
+  /* 互动动作：纯表演，不影响血量与胜负 */
+  function act(name) {
+    if (!battleState || battleState.settled) return;
+    var ms = { cheer: 700, taunt: 700, spin: 900, guard: 700 }[name];
+    if (!ms) return;
+    setAnim('me', name, ms);
+    say('me', pickLine(BATTLE_LINES[name] || ['交给我吧！']));
+    if (name === 'taunt') {
+      setAnim('opp', 'sad', 650);
+      say('opp', pickLine(BATTLE_LINES.oppTaunted));
+    }
   }
 
   /* ---------- 轮询对手状态 ---------- */
@@ -513,7 +608,26 @@ window.PK = (function () {
       DB.challenge(watchingCid).then(function (c) {
         if (!c) return;
         if (c.settled) { battleState = c; stopPoll(); showResult(c, mySide); return; }
+        var prev = battleState;
+        var isA2 = mySide === 'a';
+        var myHpNow = isA2 ? (c.hp_a || 0) : (c.hp_b || 0);
+        var oppHpNow = isA2 ? (c.hp_b || 0) : (c.hp_a || 0);
+        var myHpPrev = prev && !prev.settled ? (isA2 ? (prev.hp_a || 0) : (prev.hp_b || 0)) : myHpNow;
+        var oppHpPrev = prev && !prev.settled ? (isA2 ? (prev.hp_b || 0) : (prev.hp_a || 0)) : oppHpNow;
         battleState = c;
+        /* 对手作答反馈：我方掉血=对手抢答命中；对手掉血=对手答错 */
+        if (myHpNow < myHpPrev) {
+          setAnim('opp', 'attack', 520); setAnim('me', 'hurt', 560);
+          say('opp', pickLine(BATTLE_LINES.oppAttack));
+        } else if (oppHpNow < oppHpPrev) {
+          setAnim('opp', 'hurt', 560);
+          say('opp', pickLine(BATTLE_LINES.oppMiss));
+        }
+        idleTick++;
+        if (idleTick % 6 === 0 && !hasAnim(byId('btlMePet')) && !hasAnim(byId('btlOppPet')) && Math.random() < 0.65) {
+          if (Math.random() < 0.5) say('me', pickLine(BATTLE_LINES.meIdle));
+          else say('opp', pickLine(BATTLE_LINES.oppIdle));
+        }
         if (c.last_action_at) {
           try { lastActionAt = new Date(c.last_action_at).getTime(); } catch (e) {}
         }
@@ -530,6 +644,10 @@ window.PK = (function () {
   }
   function stopPoll() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    clearPetAnim();
+    ['btlMeSay', 'btlOppSay'].forEach(function (id) {
+      var el = byId(id); if (el) { el.classList.remove('show'); clearTimeout(el._sayT); }
+    });
     lastActionAt = 0; timeoutAsked = false;
   }
 
@@ -574,6 +692,6 @@ window.PK = (function () {
 
   return {
     lobby: lobby, invite: invite, accept: accept, reject: reject, enter: enter,
-    stopPoll: stopPoll, startPoll: startPoll
+    stopPoll: stopPoll, startPoll: startPoll, act: act
   };
 })();

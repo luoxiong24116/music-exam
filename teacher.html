@@ -200,6 +200,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
         <button class="tb" data-t="ex">模拟卷下发</button>
         <button class="tb" data-t="fl">作弊防控</button>
         <button class="tb" data-t="au">音频管理</button>
+        <button class="tb" data-t="up">上传题库</button>
         <button class="tb" data-t="sn">数据存档</button>
       </div>
       <div class="row" style="padding:0 4px">
@@ -216,6 +217,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
       <div id="pane-ex" class="hidden"></div>
       <div id="pane-fl" class="hidden"></div>
       <div id="pane-au" class="hidden"></div>
+      <div id="pane-up" class="hidden"></div>
       <div id="pane-sn" class="hidden"></div>
     </div>
   </div>
@@ -227,7 +229,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261228c"></script>
+<script src="js/cloud.js?v=20261228d"></script>
+<script src="js/jszip.min.js?v=20261228"></script>
 <script src="js/petdata.js?v=20261228"></script>
 <script src="js/qbank.js?v=20261228b"></script>
 <script src="js/newbank.js?v=20261228b"></script>
@@ -644,7 +647,7 @@ $$('.tb').forEach(function (b) {
   b.onclick = function () {
     ST.tab = b.dataset.t;
     $$('.tb').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['stu', 'kb', 'ed', 'ex', 'fl', 'au', 'sn'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
+    ['stu', 'kb', 'ed', 'ex', 'fl', 'au', 'up', 'sn'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
     /* 每次切换 Tab 都重新拉取最新数据（学情/名单随学生作答实时变化） */
     loadAll();
   };
@@ -656,6 +659,7 @@ function render() {
   else if (ST.tab === 'ed') renderEd();
   else if (ST.tab === 'ex') renderEx();
   else if (ST.tab === 'fl') renderFl();
+  else if (ST.tab === 'up') renderUp();
   else if (ST.tab === 'sn') renderSn();
   else renderAu();
 }
@@ -2462,6 +2466,162 @@ function drawAu() {
       $('#au-msg').textContent = '已保存：' + a.song;
     };
   });
+}
+
+/* ============================================================================
+   Tab 上传题库：拖入 zip（题库 + 音频）→ 本地解压预览 → 分片上传云端 →
+   用户在对话里报批次号 → AI 按标准流程分析（有答案按原答案、无答案生成答案）
+   ============================================================================ */
+var UP = { file: null, entries: null, batch: null, busy: false };
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function fmtTime(t) {
+  if (!t) return '—';
+  try { var d = new Date(t); return d.toLocaleString('zh-CN', { hour12: false }); } catch (e) { return String(t); }
+}
+function batchNo() {
+  var d = new Date(), p = function (n) { return ('0' + n).slice(-2); };
+  return 'UP' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '_' + Math.random().toString(36).slice(2, 6).toUpperCase();
+}
+function renderUp() {
+  $('#pane-up').innerHTML = dataBanner() +
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+    '<h2 style="margin:0">📤 上传题库（题库 + 音频压缩包）</h2>' +
+    '<span class="tiny">完成后把批次号发到对话里，我来分析</span></div>' +
+    '<p class="tiny" style="margin:8px 0">把要新增的<b>题库文件与音频</b>打包成一个 <b>.zip</b>，直接拖进下面虚线框（或点击选择）。' +
+    '页面会先在<b>本机</b>解压预览清单，再分片上传到云端；上传成功后把<b>批次号</b>发给我，我会按固定流程处理：' +
+    '<b>有答案的按原答案，没有答案的我生成答案</b> → 生成交互审核页给你逐题点选 → 存疑删除 → 入库 → 音频去重 → 上线存档。</p>' +
+    '<div id="up-drop" style="border:2px dashed var(--brand);border-radius:var(--ios-r-md);background:var(--brandsoft);padding:26px 16px;text-align:center;cursor:pointer;transition:background .15s">' +
+    '<div style="font-size:34px;line-height:1">📦</div>' +
+    '<div style="font-weight:600;margin-top:8px">把 .zip 压缩包拖到这里，或点击选择文件</div>' +
+    '<div class="tiny" style="margin-top:4px">支持题库 PDF / Word / 图片 / 表格 + 音频 mp3 / wav / m4a 等，可一次打包全部</div>' +
+    '<input type="file" id="up-file" accept=".zip" style="display:none"></div>' +
+    '<div id="up-preview" style="margin-top:12px"></div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn" id="up-send" disabled>上传到云端并生成批次号</button>' +
+    '<button class="btn gray sm" id="up-clear">清空</button><span id="up-msg" class="tiny"></span></div></div>' +
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+    '<h2 style="margin:0">上传记录</h2>' +
+    '<button class="btn gray sm" id="up-refresh">刷新记录</button></div>' +
+    '<p class="tiny" style="margin:6px 0 10px">这里显示已上传到云端的压缩包批次。把对应<b>批次号</b>发到对话里，我即可下载并分析；分析完成后该批次会保留留痕。</p>' +
+    '<div id="up-history" class="scroll"><p class="muted">加载中…</p></div></div>';
+  bindBanner();
+  UP.file = null; UP.entries = null; UP.batch = null; UP.busy = false;
+  var drop = $('#up-drop'), inp = $('#up-file'), msg = $('#up-msg'), send = $('#up-send');
+  function say(t) { if (msg) msg.textContent = t; }
+  function handle(f) {
+    if (!f) return;
+    if (!/\.zip$/i.test(f.name)) { say('请选择 .zip 压缩包'); return; }
+    UP.file = f; UP.batch = null;
+    say('正在本机解压预览…');
+    if (typeof JSZip === 'undefined') { say('JSZip 未加载，请刷新页面重试'); return; }
+    JSZip.loadAsync(f).then(function (z) {
+      var list = [];
+      z.forEach(function (path, entry) { if (!entry.dir) list.push({ path: path, size: (entry._data && entry._data.uncompressedSize) || 0 }); });
+      UP.entries = list;
+      var au = list.filter(function (e) { return /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(e.path); });
+      var img = list.filter(function (e) { return /\.(jpg|jpeg|png|webp|gif)$/i.test(e.path); });
+      var doc = list.filter(function (e) { return /\.(pdf|docx?|xlsx?|csv|txt|md)$/i.test(e.path); });
+      var other = list.length - au.length - img.length - doc.length;
+      var h = '<div class="card" style="margin:0;box-shadow:none;background:var(--bg)">' +
+        '<div class="row" style="justify-content:space-between"><b>' + esc(f.name) + '</b><span class="tiny">' + fmtSize(f.size) + '</span></div>' +
+        '<div class="row" style="margin-top:6px"><span class="rate g">文件 ' + list.length + '</span>' +
+        '<span class="rate">文档 ' + doc.length + '</span><span class="rate">图片 ' + img.length + '</span>' +
+        '<span class="rate">音频 ' + au.length + '</span>' + (other ? '<span class="rate">其它 ' + other + '</span>' : '') + '</div>' +
+        '<details style="margin-top:8px"><summary class="tiny" style="cursor:pointer">查看完整文件清单（' + list.length + ' 项）</summary>' +
+        '<div class="scroll" style="max-height:220px;margin-top:6px"><table><thead><tr><th>路径</th><th>大小</th></tr></thead><tbody>' +
+        list.slice(0, 500).map(function (e) { return '<tr><td class="tiny">' + esc(e.path) + '</td><td class="tiny">' + fmtSize(e.size) + '</td></tr>'; }).join('') +
+        '</tbody></table>' + (list.length > 500 ? '<p class="tiny">仅显示前 500 项</p>' : '') + '</div></details></div>';
+      $('#up-preview').innerHTML = h;
+      send.disabled = false;
+      say('本机解压完成，可上传到云端');
+    }).catch(function (e) {
+      UP.entries = null; send.disabled = true;
+      say('解压失败：' + (e && e.message || '压缩包损坏或密码保护'));
+      $('#up-preview').innerHTML = '';
+    });
+  }
+  drop.onclick = function () { inp.click(); };
+  inp.onchange = function () { handle(inp.files && inp.files[0]); };
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); drop.style.background = 'var(--brandsoft)'; });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); drop.style.background = ''; });
+  });
+  drop.addEventListener('drop', function (e) {
+    var dt = e.dataTransfer;
+    if (dt && dt.files && dt.files.length) handle(dt.files[0]);
+  });
+  $('#up-clear').onclick = function () {
+    UP.file = null; UP.entries = null; UP.batch = null; send.disabled = true;
+    $('#up-preview').innerHTML = ''; say(''); inp.value = '';
+  };
+  send.onclick = function () {
+    if (!UP.file || UP.busy) return;
+    var f = UP.file, batch = batchNo(), CHUNK = 180 * 1024;
+    var total = Math.max(1, Math.ceil(f.size / CHUNK));
+    UP.busy = true; send.disabled = true; UP.batch = batch;
+    say('上传中 0 / ' + total + ' 片…');
+    function uploadAt(i) {
+      if (i >= total) {
+        UP.busy = false;
+        $('#up-preview').innerHTML += '<div class="card" style="margin:10px 0 0;box-shadow:none;background:var(--oksoft);border-color:var(--ok)">' +
+          '<div style="font-weight:700">✅ 上传完成，批次号：<code id="up-batch-code" style="font-size:16px;user-select:all">' + esc(batch) + '</code></div>' +
+          '<div class="tiny" style="margin-top:6px">复制上面的批次号，发到对话里并告诉我「分析这个批次」，我就按标准流程处理：有答案按原答案、无答案生成答案 → 审核页给你确认。</div>' +
+          '<div class="row" style="margin-top:8px"><button class="btn sm" id="up-copy">复制批次号</button></div></div>';
+        var cp = $('#up-copy');
+        if (cp) cp.onclick = function () {
+          var t = batch;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('批次号已复制'); });
+          else toast('请手动复制：' + t);
+        };
+        say('上传完成');
+        loadUpHistory();
+        return;
+      }
+      var start = i * CHUNK, end = Math.min(f.size, start + CHUNK);
+      f.slice(start, end).arrayBuffer().then(function (ab) {
+        var bytes = new Uint8Array(ab), bin = '';
+        for (var k = 0; k < bytes.length; k++) bin += String.fromCharCode(bytes[k]);
+        return DB.uploadChunk({ batch: batch, idx: i, total: total, name: f.name, size: f.size, chunk: btoa(bin) });
+      }).then(function (ok) {
+        if (!ok) throw new Error('第 ' + (i + 1) + ' 片写入失败');
+        say('上传中 ' + (i + 1) + ' / ' + total + ' 片…');
+        return uploadAt(i + 1);
+      }).catch(function (e) {
+        UP.busy = false; send.disabled = false;
+        say('上传失败：' + (e && e.message || '网络错误') + '（请重试，会生成新批次号）');
+      });
+    }
+    uploadAt(0);
+  };
+  $('#up-refresh').onclick = loadUpHistory;
+  loadUpHistory();
+}
+function loadUpHistory() {
+  var box = $('#up-history'); if (!box) return;
+  DB.uploadBatches().then(function (rows) {
+    var byBatch = {};
+    (rows || []).forEach(function (r) {
+      var b = byBatch[r.batch] || (byBatch[r.batch] = { batch: r.batch, name: r.name, size: r.size, total: r.total, n: 0, at: r.created_at });
+      b.n++;
+      if (r.created_at && (!b.at || r.created_at > b.at)) b.at = r.created_at;
+    });
+    var arr = Object.keys(byBatch).map(function (k) { return byBatch[k]; }).sort(function (a, b) { return (b.at || '') > (a.at || '') ? 1 : -1; });
+    if (!arr.length) { box.innerHTML = '<p class="muted">暂无上传记录。</p>'; return; }
+    box.innerHTML = '<table><thead><tr><th>批次号</th><th>文件名</th><th>大小</th><th>分片</th><th>上传时间</th><th>状态</th></tr></thead><tbody>' +
+      arr.map(function (b) {
+        var full = b.n >= b.total;
+        return '<tr><td><code style="user-select:all">' + esc(b.batch) + '</code></td><td class="tiny">' + esc(b.name) + '</td>' +
+          '<td class="tiny">' + fmtSize(b.size) + '</td><td class="tiny">' + b.n + ' / ' + b.total + '</td>' +
+          '<td class="tiny">' + esc(fmtTime(b.at)) + '</td><td><span class="rate ' + (full ? 'g' : 'y') + '">' + (full ? '已上传' : '上传中') + '</span></td></tr>';
+      }).join('') + '</tbody></table>';
+  }).catch(function () { box.innerHTML = '<p class="err">读取上传记录失败，请点「刷新记录」重试。</p>'; });
 }
 
 /* ============================================================================

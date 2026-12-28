@@ -113,6 +113,17 @@ var DB = {
     }).eq('sid', sid).then(function (r) { return !r.error; });
   },
 
+  /* ---------- 上传题库压缩包中转（教师端拖入 zip → 分片存云端 → AI 读取分析） ---------- */
+  uploadChunk: function (row) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.from('qbank_uploads').insert(row).then(function (r) { return !r.error; });
+  },
+  uploadBatches: function () {
+    var c = cloudInit(); if (!c) return Promise.resolve([]);
+    return c.database.from('qbank_uploads').select('batch,name,size,idx,total,created_at').order('created_at', { ascending: false })
+      .then(function (r) { return r.error ? [] : (r.data || []); });
+  },
+
   /* ---------- 全局设置：快速刷题判定秒数阈值（追加式，取最新） ---------- */
   getSetting: function (k, def) {
     var c = cloudInit(); if (!c) return Promise.resolve(def);

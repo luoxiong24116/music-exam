@@ -35,7 +35,7 @@ var DB = {
   students: function (opt) {
     var c = cloudInit(); if (!c) return Promise.resolve([]);
     opt = opt || {};
-    var q = c.database.from('students').select('sid,name,cls,school,pwd_hash,must_change,pace_exempt,cheat_flag,rapid_flag').order('school').order('cls').order('sid');
+    var q = c.database.from('students').select('sid,name,cls,school,pwd_hash,must_change,pace_exempt,cheat_flag,rapid_flag,lock_flag,lock_reason,lock_at').order('school').order('cls').order('sid');
     if (opt.cls) q = q.eq('cls', opt.cls);
     if (opt.school) q = q.eq('school', opt.school);
     return q.then(function (r) { return r.error ? [] : (r.data || []); });
@@ -76,11 +76,11 @@ var DB = {
   /* ---------- 教师手动标记：作弊 / 快速刷题 ---------- */
   /* 查询某学生的作弊/快速刷题标记（学生端联动用） */
   flagsOf: function (sid) {
-    var c = cloudInit(); if (!c) return Promise.resolve({ cheat: false, rapid: false });
-    return c.database.from('students').select('cheat_flag,rapid_flag').eq('sid', sid)
+    var c = cloudInit(); if (!c) return Promise.resolve({ cheat: false, rapid: false, locked: false, reason: '', at: '' });
+    return c.database.from('students').select('cheat_flag,rapid_flag,lock_flag,lock_reason,lock_at').eq('sid', sid)
       .then(function (r) {
         var row = (r.data && r.data[0]) || {};
-        return { cheat: !!row.cheat_flag, rapid: !!row.rapid_flag };
+        return { cheat: !!row.cheat_flag, rapid: !!row.rapid_flag, locked: !!row.lock_flag, reason: row.lock_reason || '', at: row.lock_at || '' };
       });
   },
   /* 教师设置某学生的作弊 / 快速刷题标记（可单独设置任一项） */
@@ -92,6 +92,25 @@ var DB = {
     if (!Object.keys(row).length) return Promise.resolve(false);
     return c.database.from('students').update(row).eq('sid', sid)
       .then(function (r) { return !r.error; });
+  },
+
+  /* ---------- 防作弊自动锁定（0.1 秒内连续作答两道题） ---------- */
+  /* 学生端检测到异常后调用：只写入锁定字段（不动教师标记），锁定后强制倒计时且不可豁免 */
+  setLock: function (sid, reason) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.from('students').update({
+      lock_flag: 1,
+      lock_reason: String(reason || '0.1 秒内连续作答 2 题'),
+      lock_at: new Date().toISOString()
+    }).eq('sid', sid).then(function (r) { return !r.error; });
+  },
+  /* 教师端解除锁定并取消倒计时（仅教师端调用）：清空自动锁定与全部手动标记，并设置永久倒计时豁免 */
+  cancelLock: function (sid) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.from('students').update({
+      lock_flag: 0, lock_reason: '', lock_at: '',
+      cheat_flag: 0, rapid_flag: 0, pace_exempt: 1
+    }).eq('sid', sid).then(function (r) { return !r.error; });
   },
 
   /* ---------- 全局设置：快速刷题判定秒数阈值（追加式，取最新） ---------- */

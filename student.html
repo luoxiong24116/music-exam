@@ -787,7 +787,7 @@
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261228"></script>
+<script src="js/cloud.js?v=20261228c"></script>
 <script src="js/pass-rate.js?v=20261223"></script>
 <script src="js/petdata.js?v=20261228"></script>
 <script src="js/three.min.js?v=20261218"></script>
@@ -1213,10 +1213,15 @@ function enter(sid, name, cls){
   /* 教师手动标记（作弊 / 快速刷题）：实时从云端拉取，并同步全局秒数阈值 */
   ME.cheatFlag = !!(hit && hit.cheat_flag);
   ME.rapidFlag = !!(hit && hit.rapid_flag);
+  ME.lockFlag = !!(hit && hit.lock_flag);
+  ME.lockReason = (hit && hit.lock_reason) || '';
+  CHEAT.lastAt = 0;
   if (DB.ok() && sid !== 'guest') {
     DB.flagsOf(sid).then(function(f){
       ME.cheatFlag = !!(f && f.cheat);
       ME.rapidFlag = !!(f && f.rapid);
+      ME.lockFlag = !!(f && f.locked);
+      if (f && f.reason) ME.lockReason = f.reason;
       try { localStorage.setItem(ME_KEY, JSON.stringify(ME)); } catch(e){}
     }).catch(function(){});
     DB.getSetting('fast_sec', 3).then(function(v){
@@ -1631,8 +1636,53 @@ function startExam(eid){
    只作用于自由练习 / 错题本，模考、统考、PK 豁免。
    等待期间不锁选项（可改答案、看解析、重听音频），只锁「提交 / 下一题」。 */
 var paceTimer = null;
-/* 教师标记（作弊 / 快速刷题）联动：被标记学生不得使用倒计时豁免，强制按最少思考时长作答 */
-function meFlagged(){ return !!(ME && (ME.cheatFlag || ME.rapidFlag)); }
+/* 防作弊限制联动：教师手动标记（作弊 / 快速刷题）或系统自动锁定（0.1 秒连答两题）
+   → 不得使用倒计时豁免，强制按最少思考时长作答 */
+function meFlagged(){ return !!(ME && (ME.cheatFlag || ME.rapidFlag || ME.lockFlag)); }
+/* 系统自动锁定：同一场内相邻两次作答（判分 / 提交）间隔 < 0.1 秒（连续答两道题）。
+   锁定状态写入云端 students.lock_flag，学生端不提供解除入口，只能由老师在教师端解除。 */
+var CHEAT_GAP_MS = 100;
+var CHEAT = { lastAt: 0 };
+function cheatNow(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
+function cheatTouchAnswer(){
+  if (!ME || !ME.sid || ME.sid === 'guest') return false;
+  if (ME.lockFlag) return false;
+  var now = cheatNow(), prev = CHEAT.lastAt;
+  CHEAT.lastAt = now;
+  if (prev && (now - prev) < CHEAT_GAP_MS) { autoLockCheat('0.1 秒内连续作答 2 题'); return true; }
+  return false;
+}
+function autoLockCheat(reason){
+  reason = reason || '0.1 秒内连续作答 2 题';
+  if (!ME || ME.lockFlag) return;
+  ME.lockFlag = true;
+  ME.lockReason = reason;
+  try { localStorage.setItem(ME_KEY, JSON.stringify(ME)); } catch(e){}
+  if (DB.ok && DB.ok() && DB.setLock) DB.setLock(ME.sid, reason).catch(function(){});
+  updateFlagNotice();
+  if (typeof tip === 'function') tip('⚠️ 检测到 0.1 秒内连续作答 2 题，账号已被系统锁定；需老师在教师端解除');
+  var u = S && S.units ? S.units[S.idx] : null;
+  if (u && window.PACING && PACING.enabled(S)) {
+    var cnt = (u.type === 'group') ? (u.qs || []).length : 1;
+    var sec = Number(ME.fastSec || (window.PACING && PACING.FAST_S) || 3);
+    var minSec = (isFinite(sec) && sec >= 1) ? sec * cnt : 0;
+    if (u._paceSec == null) u._paceSec = PACING.unitSeconds(u);
+    u._paceSec = Math.max(u._paceSec || 0, minSec);
+    startPaceUI(u);
+  }
+}
+function updateFlagNotice(){
+  var fn = $('flagNotice');
+  if (!fn) return;
+  var fl = [];
+  if (ME && ME.lockFlag) fl.push('系统锁定：' + (ME.lockReason || '0.1 秒内连续作答 2 题'));
+  if (ME && ME.cheatFlag) fl.push('作弊');
+  if (ME && ME.rapidFlag) fl.push('快速刷题');
+  if (fl.length) {
+    fn.textContent = '⚠️ 你的账号已被防作弊限制（' + fl.join(' / ') + '），自由练习 / 错题本将强制倒计时；解除须由老师在教师端「作弊防控」中操作。';
+    fn.classList.remove('hide');
+  } else fn.classList.add('hide');
+}
 function paceOn(){ return !!(window.PACING && PACING.enabled(S) && !(ME && ME.paceExempt && !meFlagged())); }
 function nextLabel(u){
   return (S.idx === S.units.length - 1) ? '完成' : ((u.type === 'group' && u.au) ? '下一题组' : '下一题');
@@ -1742,16 +1792,7 @@ function renderUnit(){
   $('btnSubmit').disabled = u._done;
   updateSubmitState();
   $('qBody').innerHTML = (u.type === 'group') ? htmlGroup(u) : htmlSingle(u);
-  var fn = $('flagNotice');
-  if (fn) {
-    var fl = [];
-    if (ME && ME.cheatFlag) fl.push('作弊');
-    if (ME && ME.rapidFlag) fl.push('快速刷题');
-    if (fl.length && PACING.enabled(S)) {
-      fn.textContent = '⚠️ 你的账号已被教师标记为「' + fl.join(' / ') + '」，请按最少思考时间认真作答。';
-      fn.classList.remove('hide');
-    } else fn.classList.add('hide');
-  }
+  updateFlagNotice();
   bindUnit(u);
   startTimerUI();
   if (u.type === 'group' && u.au) armHint(u);
@@ -1927,6 +1968,7 @@ function judgeSingle(u){
   markOpts(u, 0, q, ok);
   $('exp0').innerHTML = expHtml(q, ok);
   recordResult(u, q, 0, ok);
+  cheatTouchAnswer();
   $('btnSubmit').disabled = true;
   startPaceUI(u);
 }
@@ -1945,6 +1987,7 @@ function submitGroup(){
     var box = $('exp'+i); if (box) box.innerHTML = expHtml(q, ok);
     recordResult(u, q, i, ok);
   });
+  cheatTouchAnswer();
   $('btnSubmit').disabled = true;
   startPaceUI(u);
   $('qProg').style.width = Math.round((S.idx+1)/S.units.length*100) + '%';
@@ -2225,6 +2268,7 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'ArrowRight') { nextUnit(); return; }
   if (e.key === ' ') { if (u.type === 'group' && u.au) { e.preventDefault(); togglePlay(); } return; }
   if (/^[1-8]$/.test(e.key)) {
+    if (e.repeat) return;   /* 长按连发不算连续作答，避免误触发防作弊锁定 */
     var n = parseInt(e.key,10) - 1;
     var qi = 0;
     if (u.type === 'group') {

@@ -28,6 +28,10 @@ ok(typeof cctx.DB.setFlags === 'function', 'DB.setFlags');
 ok(typeof cctx.DB.getSetting === 'function', 'DB.getSetting');
 ok(typeof cctx.DB.setSetting === 'function', 'DB.setSetting');
 ok(cctx.DB.students.toString().includes('cheat_flag,rapid_flag'), 'DB.students 查询含标记列');
+ok(cctx.DB.students.toString().includes('lock_flag'), 'DB.students 查询含系统锁定列');
+ok(typeof cctx.DB.setLock === 'function', 'DB.setLock（系统自动锁定）');
+ok(typeof cctx.DB.cancelLock === 'function', 'DB.cancelLock（教师解除锁定并取消倒计时）');
+ok(cctx.DB.flagsOf.toString().includes('lock_flag'), 'DB.flagsOf 查询系统锁定');
 
 console.log('== 3. 教师端作弊防控面板 ==');
 const tHtml = fs.readFileSync(path.join(ROOT, 'teacher.html'), 'utf8');
@@ -55,6 +59,8 @@ const tdom = new JSDOM(tHtml, {
       setFlags: () => Promise.resolve(true),
       paceExempt: () => Promise.resolve(false),
       setPaceExempt: () => Promise.resolve(true),
+      setLock: () => Promise.resolve(true),
+      cancelLock: () => Promise.resolve(true),
       delFastRecords: () => Promise.resolve(0)
     };
     w.cloudInit = () => null;
@@ -115,6 +121,30 @@ const tdom = new JSDOM(tHtml, {
     ok(secCalls.length === 1 && secCalls[0][0] === 'fast_sec' && String(secCalls[0][1]) === '7', '保存秒数阈值到云端', secCalls);
     ok(tw.PACING.FAST_S === 7, '保存后 PACING.FAST_S 同步为 7', tw.PACING.FAST_S);
 
+    console.log('== 3b. 系统自动锁定与教师解除 ==');
+    let unlockCalls = [];
+    tw.DB.cancelLock = (sid) => { unlockCalls.push(sid); return Promise.resolve(true); };
+    const wangwu = tw.ST.students.filter(x => x.sid === '2402_003')[0];
+    wangwu.lock_flag = 1; wangwu.lock_reason = '0.1 秒内连续作答 2 题'; wangwu.lock_at = '2026-12-28T15:40:00.000Z';
+    tw.renderFl();
+    let pane2 = td.getElementById('pane-fl');
+    ok(pane2.innerHTML.includes('系统自动锁定名单'), '显示「系统自动锁定名单」区块');
+    ok(pane2.innerHTML.includes('🔒 系统锁定'), '被锁学生显示「🔒 系统锁定」徽章');
+    ok(pane2.innerHTML.includes('0.1 秒内连续作答 2 题'), '显示系统锁定原因');
+    ok(pane2.innerHTML.includes('系统锁定 <b>1</b> 人'), '汇总显示系统锁定 1 人');
+    ok(pane2.innerHTML.includes('0.1 秒</b>（连续答两道题）'), '说明 0.1 秒自动锁定规则');
+    ok(pane2.innerHTML.includes('解除只能由老师在本页操作'), '说明解除只能由老师在教师端操作');
+    let ub = pane2.querySelector('[data-unlock="2402_003"]');
+    ok(!!ub, '被锁学生有解除按钮');
+    ok(ub && ub.textContent.includes('解除'), '解除按钮文案正确');
+    ub.click();
+    await new Promise(r => setTimeout(r, 60));
+    ok(unlockCalls.length === 1 && unlockCalls[0] === '2402_003', '点击解除调用 DB.cancelLock(sid)', unlockCalls);
+    ok(wangwu.lock_flag === 0 && wangwu.cheat_flag === 0 && wangwu.rapid_flag === 0, '解除后清除锁定与手动标记');
+    ok(wangwu.pace_exempt === 1, '解除后设置倒计时豁免 pace_exempt=1');
+    pane2 = td.getElementById('pane-fl');
+    ok(pane2.innerHTML.includes('当前没有被系统自动锁定的学生'), '解除后名单清空');
+
     console.log('== 4. 学生端联动 ==');
     const sHtml = fs.readFileSync(path.join(ROOT, 'student.html'), 'utf8');
     ok(sHtml.includes('id="flagNotice"'), '学生端有标记提示条');
@@ -156,6 +186,31 @@ const tdom = new JSDOM(tHtml, {
     ok(sw.paceOn() === true, '未标记但无豁免时正常启用倒计时');
     sw.ME.rapidFlag = true;
     ok(sw.meFlagged() === true, 'meFlagged 识别快速刷题标记');
+
+    console.log('== 5. 系统自动锁定（0.1 秒内连续答两题） ==');
+    ok(sHtml.includes('function cheatTouchAnswer()'), 'cheatTouchAnswer 检测函数存在');
+    ok(sHtml.includes('var CHEAT_GAP_MS = 100;'), '阈值 0.1 秒（100ms）');
+    ok(sHtml.includes('function autoLockCheat('), 'autoLockCheat 锁定函数存在');
+    ok(sHtml.includes('DB.setLock(ME.sid, reason)'), '自动锁定写入云端 DB.setLock');
+    ok(sHtml.includes('f.locked'), '登录/拉取标记识别云端锁定');
+    ok(!sHtml.includes('cancelLock') && !sHtml.includes('DB.setLock(ME.sid, 0'), '学生端无解除锁定入口');
+    let lockCalls = [];
+    sw.DB.ok = () => true;
+    sw.DB.setLock = (sid, reason) => { lockCalls.push([sid, reason]); return Promise.resolve(true); };
+    sw.ME = { sid: '2401_001', name: '张三', cls: '2401班', paceExempt: true, cheatFlag: false, rapidFlag: false, lockFlag: false, fastSec: 6 };
+    sw.S = { kind: 'practice', pkMode: false, units: [], idx: 0 };
+    sw.CHEAT.lastAt = sw.cheatNow() - 150;
+    ok(sw.cheatTouchAnswer() === false && !sw.ME.lockFlag, '相邻作答间隔 150ms 不触发锁定');
+    sw.CHEAT.lastAt = sw.cheatNow() - 50;
+    ok(sw.cheatTouchAnswer() === true && sw.ME.lockFlag === true, '间隔 50ms（<0.1 秒）连续答两题自动锁定');
+    await new Promise(r => setTimeout(r, 20));
+    ok(lockCalls.length === 1 && lockCalls[0][0] === '2401_001' && lockCalls[0][1].includes('0.1 秒'), '自动锁定写入云端并带原因', lockCalls);
+    ok(sw.ME.lockReason.includes('0.1 秒'), '本地记录锁定原因');
+    ok(sw.meFlagged() === true, '系统锁定计入 meFlagged');
+    ok(sw.paceOn() === true, '系统锁定后即便 paceExempt 也强制倒计时');
+    ok(sw.cheatTouchAnswer() === false, '已锁定后不重复上报');
+    ok(sHtml.includes("ME.lockFlag = !!(hit && hit.lock_flag)"), '登录时从名单读取锁定状态');
+    ok(sHtml.includes('if (e.repeat) return;'), '键盘长按连发不计入连续作答');
 
     console.log('\n===== RESULT:', pass, 'passed,', fail, 'failed =====');
     if (fail) process.exitCode = 1;

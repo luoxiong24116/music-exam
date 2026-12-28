@@ -35,7 +35,7 @@ var DB = {
   students: function (opt) {
     var c = cloudInit(); if (!c) return Promise.resolve([]);
     opt = opt || {};
-    var q = c.database.from('students').select('sid,name,cls,school,pwd_hash,must_change,pace_exempt').order('school').order('cls').order('sid');
+    var q = c.database.from('students').select('sid,name,cls,school,pwd_hash,must_change,pace_exempt,cheat_flag,rapid_flag').order('school').order('cls').order('sid');
     if (opt.cls) q = q.eq('cls', opt.cls);
     if (opt.school) q = q.eq('school', opt.school);
     return q.then(function (r) { return r.error ? [] : (r.data || []); });
@@ -70,6 +70,42 @@ var DB = {
   setPaceExempt: function (sid, flag) {
     var c = cloudInit(); if (!c) return Promise.resolve(false);
     return c.database.from('students').update({ pace_exempt: flag ? 1 : 0 }).eq('sid', sid)
+      .then(function (r) { return !r.error; });
+  },
+
+  /* ---------- 教师手动标记：作弊 / 快速刷题 ---------- */
+  /* 查询某学生的作弊/快速刷题标记（学生端联动用） */
+  flagsOf: function (sid) {
+    var c = cloudInit(); if (!c) return Promise.resolve({ cheat: false, rapid: false });
+    return c.database.from('students').select('cheat_flag,rapid_flag').eq('sid', sid)
+      .then(function (r) {
+        var row = (r.data && r.data[0]) || {};
+        return { cheat: !!row.cheat_flag, rapid: !!row.rapid_flag };
+      });
+  },
+  /* 教师设置某学生的作弊 / 快速刷题标记（可单独设置任一项） */
+  setFlags: function (sid, cheat, rapid) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    var row = {};
+    if (cheat !== null && cheat !== undefined) row.cheat_flag = cheat ? 1 : 0;
+    if (rapid !== null && rapid !== undefined) row.rapid_flag = rapid ? 1 : 0;
+    if (!Object.keys(row).length) return Promise.resolve(false);
+    return c.database.from('students').update(row).eq('sid', sid)
+      .then(function (r) { return !r.error; });
+  },
+
+  /* ---------- 全局设置：快速刷题判定秒数阈值（追加式，取最新） ---------- */
+  getSetting: function (k, def) {
+    var c = cloudInit(); if (!c) return Promise.resolve(def);
+    return c.database.from('exam_settings').select('v').eq('k', k).order('id', { ascending: false }).limit(1)
+      .then(function (r) {
+        var row = (r.data && r.data[0]);
+        return row ? row.v : def;
+      });
+  },
+  setSetting: function (k, v) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.from('exam_settings').insert({ k: k, v: String(v) })
       .then(function (r) { return !r.error; });
   },
   /* 删除某学生的全部「秒答」场次记录：题数>=5 且平均每题<=3秒，或 used=0 */

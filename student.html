@@ -703,6 +703,7 @@
       <div class="tm hide" id="qTimer">25:00</div>
     </div>
     <div id="pkOpp" class="pk-opp hide">对手状态加载中…</div>
+    <div id="flagNotice" class="hide" style="margin:8px 14px 0;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600">⚠️ 你的账号已被教师标记，请按最少思考时间认真作答。</div>
     <div class="pr-mini">
       <span>做题总合格率</span><b id="prMiniRate">—</b>
       <span class="sp"></span><span class="dt" id="prMiniDetail">暂无答题记录</span>
@@ -778,14 +779,14 @@
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261223"></script>
+<script src="js/cloud.js?v=20261228"></script>
 <script src="js/pass-rate.js?v=20261223"></script>
 <script src="js/petdata.js?v=20261228"></script>
 <script src="js/three.min.js?v=20261218"></script>
 <script src="js/pet3d.js?v=20261218"></script>
 <script src="js/pet.js?v=20261223"></script>
 <script src="js/pk.js?v=20261223"></script>
-<script src="js/qbank.js?v=20261228"></script>
+<script src="js/qbank.js?v=20261228b"></script>
 <script src="js/papers2.js?v=20261223"></script>
 <script src="js/scoreq.js?v=20261222"></script>
 <script src="js/meterq.js?v=20261218"></script>
@@ -1200,6 +1201,19 @@ function enter(sid, name, cls){
   /* 倒计时豁免：被教师解除倒计时限制的学生（pace_exempt），不再等待「请再思考 X 秒」 */
   var hit = (sid && sid !== 'guest') ? ROSTER.filter(function(x){ return x.sid === sid; })[0] : null;
   ME.paceExempt = !!(hit && hit.pace_exempt);
+  /* 教师手动标记（作弊 / 快速刷题）：实时从云端拉取，并同步全局秒数阈值 */
+  ME.cheatFlag = !!(hit && hit.cheat_flag);
+  ME.rapidFlag = !!(hit && hit.rapid_flag);
+  if (DB.ok() && sid !== 'guest') {
+    DB.flagsOf(sid).then(function(f){
+      ME.cheatFlag = !!(f && f.cheat);
+      ME.rapidFlag = !!(f && f.rapid);
+      try { localStorage.setItem(ME_KEY, JSON.stringify(ME)); } catch(e){}
+    }).catch(function(){});
+    DB.getSetting('fast_sec', 3).then(function(v){
+      var sec = Number(v); if (isFinite(sec) && sec >= 1) { ME.fastSec = sec; if (window.PACING) window.PACING.FAST_S = sec; }
+    }).catch(function(){});
+  }
   if (DB.ok() && sid !== 'guest') {
     DB.paceExempt(sid).then(function(ex){ ME.paceExempt = !!ex; }).catch(function(){});
   }
@@ -1607,7 +1621,9 @@ function startExam(eid){
    只作用于自由练习 / 错题本，模考、统考、PK 豁免。
    等待期间不锁选项（可改答案、看解析、重听音频），只锁「提交 / 下一题」。 */
 var paceTimer = null;
-function paceOn(){ return !!(window.PACING && PACING.enabled(S) && !(ME && ME.paceExempt)); }
+/* 教师标记（作弊 / 快速刷题）联动：被标记学生不得使用倒计时豁免，强制按最少思考时长作答 */
+function meFlagged(){ return !!(ME && (ME.cheatFlag || ME.rapidFlag)); }
+function paceOn(){ return !!(window.PACING && PACING.enabled(S) && !(ME && ME.paceExempt && !meFlagged())); }
 function nextLabel(u){
   return (S.idx === S.units.length - 1) ? '完成' : ((u.type === 'group' && u.au) ? '下一题组' : '下一题');
 }
@@ -1701,6 +1717,12 @@ function renderUnit(){
   /* 每次渲染重新起算：回看上一题再回来只会更慢，无法用来绕过等待 */
   u._paceFrom = Date.now();
   u._paceSec = window.PACING ? PACING.unitSeconds(u) : 0;
+  /* 被标记学生：每题最少思考时长不低于教师设定的秒数阈值（按单元小题数计） */
+  if (meFlagged() && PACING.enabled(S)) {
+    var cnt = (u.type === 'group') ? (u.qs || []).length : 1;
+    var sec = Number(ME.fastSec || (window.PACING && PACING.FAST_S) || 3);
+    if (isFinite(sec) && sec >= 1) u._paceSec = Math.max(u._paceSec, sec * cnt);
+  }
   $('qNum').textContent = '第 ' + (S.idx+1) + ' / 共 ' + S.units.length;
   $('qProg').style.width = Math.round((S.idx)/S.units.length*100) + '%';
   $('btnPrev').disabled = S.idx === 0;
@@ -1710,6 +1732,16 @@ function renderUnit(){
   $('btnSubmit').disabled = u._done;
   updateSubmitState();
   $('qBody').innerHTML = (u.type === 'group') ? htmlGroup(u) : htmlSingle(u);
+  var fn = $('flagNotice');
+  if (fn) {
+    var fl = [];
+    if (ME && ME.cheatFlag) fl.push('作弊');
+    if (ME && ME.rapidFlag) fl.push('快速刷题');
+    if (fl.length && PACING.enabled(S)) {
+      fn.textContent = '⚠️ 你的账号已被教师标记为「' + fl.join(' / ') + '」，请按最少思考时间认真作答。';
+      fn.classList.remove('hide');
+    } else fn.classList.add('hide');
+  }
   bindUnit(u);
   startTimerUI();
   if (u.type === 'group' && u.au) armHint(u);

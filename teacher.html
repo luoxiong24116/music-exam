@@ -198,6 +198,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
         <button class="tb on" data-t="kb">学情看板</button>
         <button class="tb" data-t="ed">试卷编辑</button>
         <button class="tb" data-t="ex">模拟卷下发</button>
+        <button class="tb" data-t="fl">作弊防控</button>
         <button class="tb" data-t="au">音频管理</button>
         <button class="tb" data-t="sn">数据存档</button>
       </div>
@@ -213,6 +214,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
       <div id="pane-kb"></div>
       <div id="pane-ed" class="hidden"></div>
       <div id="pane-ex" class="hidden"></div>
+      <div id="pane-fl" class="hidden"></div>
       <div id="pane-au" class="hidden"></div>
       <div id="pane-sn" class="hidden"></div>
     </div>
@@ -225,9 +227,9 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261223"></script>
+<script src="js/cloud.js?v=20261228"></script>
 <script src="js/petdata.js?v=20261228"></script>
-<script src="js/qbank.js?v=20261228"></script>
+<script src="js/qbank.js?v=20261228b"></script>
 <script src="js/papers2.js?v=20261223"></script>
 <script src="js/paper-editor.js?v=20261223"></script>
 <script src="js/grading.js?v=20261218"></script>
@@ -451,6 +453,14 @@ function loadAll() {
     });
     ST.students = students; ST.records = records; ST.exams = exams; ST.pets = pets;
     ST.lastSync = Date.now();
+    /* 快速刷题判定秒数阈值：云端全局设置，默认 3 秒；同步给 PACING 让秒答排查口径一致 */
+    safeCall(function () { return DB.getSetting('fast_sec', 3); }, '秒数阈值', 3).then(function (v) {
+      var sec = Number(v); if (!isFinite(sec) || sec < 1) sec = 3;
+      ST.fastSec = sec;
+      if (window.PACING) window.PACING.FAST_S = sec;
+      if (ST.tab === 'fl') renderFl();
+      if (ST.tab === 'kb') renderKb();
+    });
     /* 注入试卷配置，供历史成绩回查卷面满分 */
     var pl = [];
     try { pl = (window.PaperEditor && PaperEditor.getPapers()) || []; } catch (e) { pl = []; }
@@ -633,7 +643,7 @@ $$('.tb').forEach(function (b) {
   b.onclick = function () {
     ST.tab = b.dataset.t;
     $$('.tb').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['stu', 'kb', 'ed', 'ex', 'au', 'sn'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
+    ['stu', 'kb', 'ed', 'ex', 'fl', 'au', 'sn'].forEach(function (t) { $('#pane-' + t).classList.toggle('hidden', t !== ST.tab); });
     /* 每次切换 Tab 都重新拉取最新数据（学情/名单随学生作答实时变化） */
     loadAll();
   };
@@ -644,6 +654,7 @@ function render() {
   else if (ST.tab === 'kb') renderKb();
   else if (ST.tab === 'ed') renderEd();
   else if (ST.tab === 'ex') renderEx();
+  else if (ST.tab === 'fl') renderFl();
   else if (ST.tab === 'sn') renderSn();
   else renderAu();
 }
@@ -1092,7 +1103,7 @@ function stuOrgHtml(stus, examLatest, totBy) {
     var qs = totBy[s.sid] || 0;
     var gap = GRADE_MIN_TOTAL - qs;
     var okTag = gap <= 0 ? '<span class="rate g">已达标</span>' : '<span class="rate r">还差 ' + gap + ' 题</span>';
-    return '<tr data-sid="' + esc(s.sid) + '"><td><b>' + esc(s.name) + '</b></td>' +
+    return '<tr data-sid="' + esc(s.sid) + '"><td><b>' + esc(s.name) + '</b> ' + flagBadges(s) + '</td>' +
       '<td><b>' + qs + '</b></td><td>' + okTag + '</td>' +
       '<td>' + sum + '</td>' +
       '<td><button class="sm" data-reset="' + esc(s.sid) + '">重置密码</button> <button class="sm danger" data-del="' + esc(s.sid) + '">删除</button></td></tr>';
@@ -1266,7 +1277,8 @@ function buildOverview(stus, bySid, examLatest, fastBy) {
       score: hit ? GRADING.scoreText(hit.r) : '',
       paper: hit ? (hit.r.paper || '') : '',
       v: hit ? GRADING.verdict(hit.r) : null,
-      fast: f ? f.n : 0
+      fast: f ? f.n : 0,
+      cheat_flag: !!s.cheat_flag, rapid_flag: !!s.rapid_flag
     };
   }).sort(function (a, b) {
     return String(a.cls).localeCompare(String(b.cls), 'zh-Hans-CN') ||
@@ -1277,7 +1289,7 @@ function buildOverview(stus, bySid, examLatest, fastBy) {
 function ovRowHtml(r) {
   var tag = r.v === 'pass' ? '<span class="rate g">合格</span>' :
     (r.v === 'fail' ? '<span class="rate r">不合格</span>' : '<span class="rate">未参加</span>');
-  return '<tr><td><b>' + esc(r.name) + '</b></td>' +
+  return '<tr><td><b>' + esc(r.name) + '</b> ' + flagBadges(r) + '</td>' +
     '<td>' + (r.n || '—') + '</td><td>' + (r.qs || '—') + '</td>' +
     '<td>' + (r.qs ? gradeRateHtml(r.ok, r.qs) : '—') + '</td>' +
     '<td>' + (r.score ? esc(r.score) + '<div class="tiny">' + esc(r.paper) + '</div>' : '—') + '</td>' +
@@ -2236,6 +2248,94 @@ function renderEx() {
       EX_PAPERS = newList;
     }).catch(function () {});
   }
+}
+
+/* ============ Tab 作弊防控：手动标记 + 快速刷题秒数阈值 ============ */
+var FL = { kw: '', cls: 'all' };
+function flagBadges(s) {
+  if (!s) return '';
+  var h = '';
+  if (s.cheat_flag) h += '<span class="rate r" title="教师手动标记：作弊">🚫 作弊</span> ';
+  if (s.rapid_flag) h += '<span class="rate r" title="教师手动标记：快速刷题">⚡ 快速刷题</span> ';
+  return h;
+}
+function renderFl() {
+  var sec = ST.fastSec || (window.PACING ? window.PACING.FAST_S : 3) || 3;
+  var stus = ST.students || [];
+  var classes = classesFrom(stus);
+  var kw = String(FL.kw || '').trim();
+  var list = stus.filter(function (s) {
+    if (FL.cls !== 'all' && s.cls !== FL.cls) return false;
+    if (ST.school && schoolOf(s) !== ST.school) return false;
+    if (kw && (s.name || '').indexOf(kw) < 0 && (s.sid || '').indexOf(kw) < 0) return false;
+    return true;
+  });
+  var nCheat = stus.filter(function (s) { return !!s.cheat_flag; }).length;
+  var nRapid = stus.filter(function (s) { return !!s.rapid_flag; }).length;
+  var minQ = window.PACING ? window.PACING.MIN_Q : 5;
+  var h = '<div class="card"><h2>⚙️ 快速刷题判定秒数</h2>' +
+    '<p class="tiny" style="margin:8px 0">单场作答 ≥ ' + minQ + ' 题且平均每题用时 ≤ 该秒数，即判定为「疑似快速刷题 / 秒答」；该秒数同时作为被标记学生端的最少思考秒数下限。默认 3 秒/题。</p>' +
+    '<div class="row"><span class="tiny">判定阈值</span><input type="number" id="fl-sec" min="1" max="60" step="1" value="' + esc(sec) + '" style="width:100px">' +
+    '<span class="tiny">秒 / 题</span><button class="btn sm" id="fl-sec-save">保存设置</button><span id="fl-sec-msg" class="tiny"></span></div></div>';
+  h += '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+    '<h2 style="margin:0">🚫 手动标记作弊 / 快速刷题</h2>' +
+    '<span class="tiny">已标记：作弊 <b>' + nCheat + '</b> 人 · 快速刷题 <b>' + nRapid + '</b> 人</span></div>' +
+    '<p class="tiny" style="margin:8px 0 10px">点击按钮即可标记或取消，实时保存到云端并联动学生端：被标记的学生在自由练习 / 错题本将强制启用最少思考倒计时（不受倒计时豁免影响），思考时长不低于上方秒数阈值。标记仅作约束与留痕，不改动已有成绩。</p>' +
+    '<div class="row"><input id="fl-kw" placeholder="搜索姓名 / 学号" style="width:180px" value="' + esc(FL.kw) + '">' +
+    '<select id="fl-cls"><option value="all">全部班级</option>' +
+    classes.map(function (c) { return '<option value="' + esc(c) + '"' + (FL.cls === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="scroll" style="margin-top:10px"><table><thead><tr><th>姓名</th><th>班级 / 学校</th><th>当前标记</th><th>操作</th></tr></thead><tbody>';
+  list.slice(0, 300).forEach(function (s) {
+    h += '<tr data-sid="' + esc(s.sid) + '"><td><b>' + esc(s.name) + '</b></td>' +
+      '<td class="tiny">' + esc(s.cls || '') + ' · ' + esc(schoolOf(s)) + '</td>' +
+      '<td>' + (flagBadges(s) || '<span class="muted">—</span>') + '</td>' +
+      '<td><button class="btn sm ' + (s.cheat_flag ? 'danger' : 'gray') + '" data-fl="cheat" data-sid="' + esc(s.sid) + '">' + (s.cheat_flag ? '✓ 已标作弊' : '标记作弊') + '</button> ' +
+      '<button class="btn sm ' + (s.rapid_flag ? 'danger' : 'gray') + '" data-fl="rapid" data-sid="' + esc(s.sid) + '">' + (s.rapid_flag ? '✓ 已标快速刷题' : '标记快速刷题') + '</button></td></tr>';
+  });
+  h += '</tbody></table></div>' + (list.length > 300 ? '<p class="tiny" style="margin-top:8px">仅显示前 300 人，请用搜索或班级筛选。</p>' : '');
+  h += '</div>';
+  $('#pane-fl').innerHTML = dataBanner() + h;
+  bindBanner();
+
+  var kwEl = $('#fl-kw');
+  if (kwEl) kwEl.oninput = function () {
+    FL.kw = kwEl.value;
+    var pos = kwEl.selectionStart;
+    renderFl();
+    var e2 = $('#fl-kw');
+    if (e2) { e2.focus(); try { e2.setSelectionRange(pos, pos); } catch (err) {} }
+  };
+  var clsEl = $('#fl-cls');
+  if (clsEl) clsEl.onchange = function () { FL.cls = clsEl.value; renderFl(); };
+  var saveEl = $('#fl-sec-save');
+  if (saveEl) saveEl.onclick = function () {
+    var v = Number($('#fl-sec').value);
+    if (!isFinite(v) || v < 1 || v > 60) { $('#fl-sec-msg').textContent = '请输入 1~60 之间的秒数'; return; }
+    DB.setSetting('fast_sec', v).then(function (ok) {
+      if (!ok) { $('#fl-sec-msg').textContent = '保存失败，请重试'; return; }
+      ST.fastSec = v;
+      if (window.PACING) window.PACING.FAST_S = v;
+      $('#fl-sec-msg').textContent = '已保存 ✓';
+      toast('快速刷题判定阈值已设为 ' + v + ' 秒/题');
+      if (ST.tab === 'kb') renderKb();
+    });
+  };
+  $$('#pane-fl [data-fl]').forEach(function (b) {
+    b.onclick = function () {
+      var kind = b.getAttribute('data-fl'), sid = b.getAttribute('data-sid');
+      var s = stus.filter(function (x) { return x.sid === sid; })[0];
+      if (!s) return;
+      var cur = kind === 'cheat' ? !!s.cheat_flag : !!s.rapid_flag;
+      var next = cur ? 0 : 1;
+      DB.setFlags(sid, kind === 'cheat' ? next : null, kind === 'rapid' ? next : null).then(function (ok) {
+        if (!ok) { toast('保存失败，请重试'); return; }
+        if (kind === 'cheat') s.cheat_flag = next; else s.rapid_flag = next;
+        toast('已' + (next ? '标记' : '取消') + '「' + s.name + '」' + (kind === 'cheat' ? '作弊' : '快速刷题') + '，并同步学生端');
+        renderFl();
+      });
+    };
+  });
 }
 
 /* ============ Tab4 音频管理 ============ */

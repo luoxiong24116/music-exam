@@ -84,7 +84,7 @@ var PET_LINES = {
 };
 
 /* PK 公共题：从题库中挑选 8 个稳定的单题 qid */
-var PK_PUBLIC_QIDS = ['Q00001', 'Q00002', 'Q00003', 'Q00004', 'Q00005', 'Q00008', 'Q00013', 'Q00018'];
+var PK_PUBLIC_QIDS = ['Q00004', 'Q00005', 'Q00040', 'Q00041', 'Q00046', 'Q00047', 'Q00051', 'Q00052'];
 var PK_OWN_COUNT = 7;
 var PK_PUBLIC_COUNT = 8;
 var PK_TOTAL = 15;

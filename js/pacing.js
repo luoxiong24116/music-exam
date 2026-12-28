@@ -26,7 +26,7 @@
     if (hasAudio) s += 2;                       /* 需要先听音频片段 */
     if (q.dual) s += 2;                         /* 一题两空 */
     if (q.score || q.score2) s += 2;            /* 识谱 / 拍号题 */
-    if (q.imgs) s += 2;                         /* 图片选项题 */
+    if (q.imgs || q.imgOnly) s += 2;           /* 图片选项题 / 题卡图片题 */
     return Math.min(CAP_S, s);
   }
   function unitSeconds(u) {

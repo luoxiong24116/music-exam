@@ -143,6 +143,11 @@
   .qtext{font-size:15.5px;font-weight:600;line-height:1.65;margin:0 0 12px}
   .qimg{background:#fcfdfe;border:1px dashed #cfdae6;border-radius:var(--ios-r-sm);padding:8px;margin:0 0 12px;text-align:center}
   .qimg img{max-width:100%;height:auto;border-radius:8px;display:block;margin:0 auto}
+  .qimg img{cursor:zoom-in}
+  .imgzoom{position:fixed;inset:0;z-index:999;background:rgba(15,23,42,.92);display:none;align-items:flex-start;justify-content:flex-start;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch}
+  .imgzoom.show{display:flex}
+  .imgzoom img{flex:none;margin:auto;background:#fff;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.45);cursor:zoom-out}
+  .imgzoom .ztip{position:fixed;left:0;right:0;bottom:12px;text-align:center;color:#e5e7eb;font-size:12.5px;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
   .qimg .cap{font-size:12px;color:var(--tx2);margin-top:6px}
   .q-toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:70;background:rgba(28,28,30,.92);color:#fff;
     padding:10px 18px;border-radius:22px;font-size:13.5px;line-height:1.45;max-width:86vw;text-align:center;
@@ -170,6 +175,9 @@
   .opt.img{padding:8px;flex-direction:column;align-items:stretch;gap:6px}
   .opt.img .k{align-self:flex-start}
   .opt.img img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block;background:#eef2f6}
+  .opts.lonbox{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:460px}
+  .opt.lon{justify-content:center;align-items:center;min-height:56px;padding:9px 0}
+  .opt.lon .k{width:30px;height:30px;border-radius:50%;font-size:15px}
   @media(max-width:520px){.opts.imggrid{grid-template-columns:1fr 1fr}}
   .dual-lb{font-size:13px;color:var(--tx2);font-weight:700;margin:12px 0 7px}
   .exp{margin-top:11px;border-radius:var(--ios-r-sm);padding:11px 13px;font-size:13.5px;line-height:1.7}
@@ -787,12 +795,13 @@
 <script src="js/pet.js?v=20261223"></script>
 <script src="js/pk.js?v=20261223"></script>
 <script src="js/qbank.js?v=20261228b"></script>
+<script src="js/newbank.js?v=20261228"></script>
 <script src="js/papers2.js?v=20261228"></script>
 <script src="js/scoreq.js?v=20261222"></script>
 <script src="js/meterq.js?v=20261218"></script>
 <script src="js/notation.js?v=20261218"></script>
 <script src="js/grading.js?v=20261218"></script>
-<script src="js/pacing.js?v=20261218"></script>
+<script src="js/pacing.js?v=20261228"></script>
 <script>
 /* ==========================================================================
    音乐中考 · 学生端
@@ -1489,6 +1498,7 @@ function applyMode(pool, mode){
    其余题型不受影响；题量不足时自动用被降频的题补齐，保证练习可正常开始。 */
 var SPE_KEEP = 0.25;
 function isSpeedEmotion(u){
+  if ((u.kp||[]).indexOf('通用题池') >= 0) return false;   /* 新题库不参与速度/情绪降频 */
   var txt = u.type === 'group'
     ? (u.qs||[]).map(function(q){ return q.q||''; }).join(' ')
     : ((u.q && u.q.q) || '');
@@ -1773,7 +1783,7 @@ function htmlGroup(u){
     var qhead = hasAu ? ('第 '+(i+1)+' 小题') : (q.t ? typeName(q.t) : '独立题');
     h += '<div class="sq" data-qi="'+i+'">'+
       '<div class="sq-h">'+esc(qhead)+'</div>'+
-      '<div class="qtext">'+esc(q.q)+'</div>'+
+      (q.imgOnly ? '' : '<div class="qtext">'+esc(q.q)+'</div>')+
       qimgHtml(q)+
       scoreHtml(q)+
       '<div class="'+optBoxCls(q)+'">'+optHtml(q.op, i, 'a', q)+'</div>'+
@@ -1788,7 +1798,7 @@ function htmlSingle(u){
   var q = u.q;
   return '<div class="card" style="margin-top:12px"><div class="sq">'+
     '<div class="sq-h">'+esc(typeName(q.t))+'</div>'+
-    '<div class="qtext">'+esc(q.q)+'</div>'+
+    (q.imgOnly ? '' : '<div class="qtext">'+esc(q.q)+'</div>')+
     qimgHtml(q)+
     scoreHtml(q)+
     '<div class="'+optBoxCls(q)+'">'+optHtml(q.op, 0, 'a', q)+'</div>'+
@@ -1819,6 +1829,11 @@ function scoreHtml(q){
   return h;
 }
 function optHtml(op, qi, slot, q){
+  if (q && q.imgOnly){
+    return ['A','B','C','D'].map(function(L,i){
+      return '<button class="opt lon" data-qi="'+qi+'" data-slot="'+slot+'" data-i="'+i+'" aria-label="选项 '+L+'"><span class="k">'+L+'</span></button>';
+    }).join('');
+  }
   var imgs = q && q.imgs;
   return (op||[]).map(function(t,i){
     var img = imgs && imgs[i];
@@ -1828,7 +1843,7 @@ function optHtml(op, qi, slot, q){
       '</button>';
   }).join('');
 }
-function optBoxCls(q){ return 'opts' + (q && q.imgs ? ' imggrid' : ''); }
+function optBoxCls(q){ return 'opts' + (q && q.imgs ? ' imggrid' : '') + (q && q.imgOnly ? ' lonbox' : ''); }
 
 function bindUnit(u){
   var au = $('auEl');
@@ -1950,7 +1965,7 @@ function markOpts(u, qi, q, ok){
   });
 }
 function expHtml(q, ok){
-  var right = (q.op||[])[q.an] || '';
+  var right = q.imgOnly ? ('选项 ' + LTR[q.an]) : ((q.op||[])[q.an] || '');
   var right2 = q.dual ? ((q.dual.op||[])[q.dual.an] || '') : '';
   return '<div class="exp '+(ok?'ok':'no')+'">'+(ok?'✓ 回答正确':'✗ 回答错误')+
     '　正确答案：' + esc(right) + (right2 ? ' / ' + esc(right2) : '') +
@@ -2297,6 +2312,18 @@ function boot(){
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
+/* 题卡图片点击放大（新题库/图片题） */
+document.addEventListener('click', function(e){
+  var zi = document.getElementById('imgzoom'); if (!zi) return;
+  var t = e.target;
+  if (t && t.closest && t.closest('#imgzoom')) { zi.classList.remove('show'); return; }
+  var im = (t && t.closest) ? t.closest('.qimg img') : null;
+  if (im) { document.getElementById('imgzoomImg').src = im.src; zi.classList.add('show'); }
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') { var zi = document.getElementById('imgzoom'); if (zi) zi.classList.remove('show'); }
+});
+
 /* 暴露给内联 onclick */
 window.loadRoster = loadRoster;
 window.offlineEnter = offlineEnter;
@@ -2311,5 +2338,6 @@ window.visibleExams = visibleExams;
 window.choosePet = choosePet;
 window.renderPetPick = renderPetPick;
 </script>
+<div class="imgzoom" id="imgzoom"><img id="imgzoomImg" alt="题卡大图"><div class="ztip">点任意处关闭 · 可左右/上下滑动查看</div></div>
 </body>
 </html>

@@ -229,11 +229,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--brandsoft)}
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261228d"></script>
+<script src="js/cloud.js?v=20261229"></script>
 <script src="js/jszip.min.js?v=20261228"></script>
 <script src="js/petdata.js?v=20261228"></script>
 <script src="js/qbank.js?v=20261228b"></script>
-<script src="js/newbank.js?v=20261228b"></script>
+<script src="js/qbank_cloud.js?v=20261229"></script>
 <script src="js/papers2.js?v=20261228"></script>
 <script src="js/paper-editor.js?v=20261223"></script>
 <script src="js/grading.js?v=20261218"></script>
@@ -2488,10 +2488,321 @@ function batchNo() {
   var d = new Date(), p = function (n) { return ('0' + n).slice(-2); };
   return 'UP' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '_' + Math.random().toString(36).slice(2, 6).toUpperCase();
 }
+/* ---------- 云端题库管理（学生端直接加载；发布/上下线无需重新部署） ---------- */
+var CB = { file: null, pkg: null, zipInfo: null, busy: false };
+function cbCount(data) {
+  data = data || {};
+  var groups = data.groups || [], bank = data.bank || [], subq = 0;
+  groups.forEach(function (g) { subq += (g && g.qs && g.qs.length) || 0; });
+  return { groups: groups.length, subq: subq, singles: bank.length, total: subq + bank.length };
+}
+function cbFindEntry(info, ref) {
+  if (!info || !info.files || typeof ref !== 'string' || !ref) return null;
+  var clean = ref.replace(/^\.?\//, '');
+  var cands = [info.baseDir + clean, clean];
+  for (var i = 0; i < cands.length; i++) if (info.files[cands[i]]) return cands[i];
+  return null;
+}
+function cbCollectRefs(data, fn) {
+  (data.groups || []).forEach(function (g) {
+    if (g && g.au && g.au.file) fn(g.au.file);
+    ((g && g.qs) || []).forEach(function (q) {
+      if (!q) return;
+      if (q.img) fn(q.img);
+      if (Array.isArray(q.imgs)) q.imgs.forEach(fn);
+    });
+  });
+  (data.bank || []).forEach(function (q) {
+    if (!q) return;
+    if (q.img) fn(q.img);
+    if (Array.isArray(q.imgs)) q.imgs.forEach(fn);
+  });
+}
+function cbRewriteRefs(data, bkey, info) {
+  var refs = [], map = {};
+  function want(ref) {
+    if (typeof ref !== 'string' || !ref || !info) return ref;
+    if (window.QBCLOUD && QBCLOUD.isAsset && QBCLOUD.isAsset(ref)) return ref;
+    var found = cbFindEntry(info, ref);
+    if (!found) return ref;
+    if (!map[ref]) { map[ref] = found; refs.push(ref); }
+    return 'casset/' + bkey + '/' + ref;
+  }
+  (data.groups || []).forEach(function (g) {
+    if (g && g.au && g.au.file) g.au.file = want(g.au.file);
+    ((g && g.qs) || []).forEach(function (q) {
+      if (!q) return;
+      if (q.img) q.img = want(q.img);
+      if (Array.isArray(q.imgs)) q.imgs = q.imgs.map(want);
+    });
+  });
+  (data.bank || []).forEach(function (q) {
+    if (!q) return;
+    if (q.img) q.img = want(q.img);
+    if (Array.isArray(q.imgs)) q.imgs = q.imgs.map(want);
+  });
+  return { data: data, refs: refs, map: map };
+}
+function cbCountAssets(pkg, info) {
+  var seen = {};
+  cbCollectRefs(pkg.data, function (ref) {
+    if (typeof ref !== 'string' || !ref) return;
+    if (window.QBCLOUD && QBCLOUD.isAsset && QBCLOUD.isAsset(ref)) return;
+    if (cbFindEntry(info, ref)) seen[ref] = 1;
+  });
+  return Object.keys(seen).length;
+}
+function cbNormPackage(obj) {
+  if (!obj || typeof obj !== 'object') throw new Error('题库数据格式不正确');
+  var bkey = String(obj.bkey || obj.key || '').trim();
+  if (!bkey) bkey = 'bank_' + Date.now().toString(36);
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(bkey)) throw new Error('题库标识 bkey 只能包含英文字母、数字、下划线、连字符（2~40 位）');
+  var title = String(obj.title || obj.name || bkey).trim();
+  var ver = String(obj.ver || '').trim() || new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  var src = obj.data;
+  if (typeof src === 'string') { try { src = JSON.parse(src); } catch (e) { src = null; } }
+  if (!src || typeof src !== 'object') src = obj;
+  var groups = Array.isArray(src.groups) ? src.groups : [];
+  var bank = Array.isArray(src.bank) ? src.bank : [];
+  if (!groups.length && !bank.length) throw new Error('题库数据里没有题目（groups / bank 都为空）');
+  var data = { groups: groups, bank: bank };
+  var seen = {};
+  function chk(cond, msg) { if (!cond) throw new Error(msg); }
+  data.groups.forEach(function (g, gi) {
+    chk(g && g.id, '第 ' + (gi + 1) + ' 个题组缺少 id');
+    chk(/^[A-Za-z0-9_#-]+$/.test(g.id), '题组 id 含非法字符：' + g.id);
+    chk(!seen[g.id], '题目 id 重复：' + g.id);
+    seen[g.id] = 1;
+    chk(Array.isArray(g.qs) && g.qs.length, '题组 ' + g.id + ' 没有小题');
+    g.qs.forEach(function (q, qi) {
+      var n = q && q.imgOnly ? 4 : ((q && q.op && q.op.length) || 0);
+      chk(q && n >= 2, '题组 ' + g.id + ' 第 ' + (qi + 1) + ' 小题选项不足');
+      chk(typeof q.an === 'number' && q.an >= 0 && q.an < n, '题组 ' + g.id + ' 第 ' + (qi + 1) + ' 小题答案索引 an 超出范围');
+    });
+  });
+  data.bank.forEach(function (q, bi) {
+    chk(q && q.id, '第 ' + (bi + 1) + ' 道独立题缺少 id');
+    chk(/^[A-Za-z0-9_#-]+$/.test(q.id), '独立题 id 含非法字符：' + q.id);
+    chk(!seen[q.id], '题目 id 重复：' + q.id);
+    seen[q.id] = 1;
+    var n = q && q.imgOnly ? 4 : ((q && q.op && q.op.length) || 0);
+    chk(n >= 2, '独立题 ' + q.id + ' 选项不足');
+    chk(typeof q.an === 'number' && q.an >= 0 && q.an < n, '独立题 ' + q.id + ' 答案索引 an 超出范围');
+  });
+  var meta = {};
+  if (obj.meta && typeof obj.meta === 'object') {
+    for (var k in obj.meta) if (Object.prototype.hasOwnProperty.call(obj.meta, k)) meta[k] = obj.meta[k];
+  }
+  var cnt = cbCount(data);
+  meta.groups = cnt.groups; meta.subq = cnt.subq; meta.singles = cnt.singles; meta.total = cnt.total;
+  return { bkey: bkey, title: title, ver: ver, active: 1, data: data, meta: meta };
+}
+function cbCheckConflicts(pkg) {
+  var base = (window.QBCLOUD && QBCLOUD.base) || { groups: {}, bank: {} };
+  var otherG = {}, otherB = {};
+  ((window.QBCLOUD && QBCLOUD.banks && QBCLOUD.banks()) || []).forEach(function (row) {
+    if (!row || row.bkey === pkg.bkey) return;
+    var d = row.data || {};
+    (d.groups || []).forEach(function (g) { if (g && g.id) otherG[g.id] = 1; });
+    (d.bank || []).forEach(function (q) { if (q && q.id) otherB[q.id] = 1; });
+  });
+  var bad = [];
+  (pkg.data.groups || []).forEach(function (g) { if (g && g.id && (base.groups[g.id] || otherG[g.id])) bad.push(g.id); });
+  (pkg.data.bank || []).forEach(function (q) { if (q && q.id && (base.bank[q.id] || otherB[q.id])) bad.push(q.id); });
+  if (bad.length) throw new Error('题目 id 与现有题库冲突：' + bad.slice(0, 5).join('、') + (bad.length > 5 ? ' 等' : '') + '（请给新题库换一个 id 前缀）');
+}
+function cbPreviewHtml(pkg, assetCount) {
+  var m = pkg.meta || {};
+  return '<div class="card" style="margin:0;box-shadow:none;background:var(--bg)">' +
+    '<div class="row" style="justify-content:space-between"><b>' + esc(pkg.title) + '</b><span class="tiny">标识 ' + esc(pkg.bkey) + ' · 版本 ' + esc(pkg.ver) + '</span></div>' +
+    '<div class="row" style="margin-top:6px"><span class="rate g">共 ' + m.total + ' 题</span>' +
+    '<span class="rate">题组 ' + m.groups + ' 组 / ' + m.subq + ' 小题</span>' +
+    '<span class="rate">独立题 ' + m.singles + '</span>' +
+    (assetCount ? '<span class="rate">云端素材 ' + assetCount + ' 个</span>' : '') + '</div></div>';
+}
+function cbSay(t) { var m = $('#cb-msg'); if (m) m.textContent = t; }
+function cbClearPkg() {
+  CB = { file: null, pkg: null, zipInfo: null, busy: false };
+  var p = $('#cb-preview'); if (p) p.innerHTML = '';
+  var i = $('#cb-file'); if (i) i.value = '';
+  var b = $('#cb-publish'); if (b) b.disabled = true;
+  cbSay('');
+}
+function cbHandleFile(f) {
+  if (!f) return;
+  CB.file = f; CB.pkg = null; CB.zipInfo = null;
+  var prev = $('#cb-preview'), pub = $('#cb-publish');
+  if (pub) pub.disabled = true;
+  function fail(e) {
+    CB.pkg = null; CB.zipInfo = null;
+    if (prev) prev.innerHTML = '';
+    cbSay('解析失败：' + (e && e.message || e));
+  }
+  if (/\.json$/i.test(f.name)) {
+    cbSay('正在读取题库数据包…');
+    f.text().then(function (txt) {
+      var obj; try { obj = JSON.parse(txt); } catch (e) { throw new Error('JSON 文件格式不正确'); }
+      var pkg = cbNormPackage(obj);
+      cbCheckConflicts(pkg);
+      CB.pkg = pkg; CB.zipInfo = null;
+      if (prev) prev.innerHTML = cbPreviewHtml(pkg, 0);
+      if (pub) pub.disabled = false;
+      cbSay('已读取题库数据包，可发布到云端');
+    }).catch(fail);
+    return;
+  }
+  if (!/\.zip$/i.test(f.name)) { fail(new Error('请选择 .zip 题库包或 .json 数据包')); return; }
+  if (typeof JSZip === 'undefined') { fail(new Error('JSZip 未加载，请刷新页面重试')); return; }
+  cbSay('正在本机解压题库包…');
+  JSZip.loadAsync(f).then(function (z) {
+    var files = {}, names = [];
+    z.forEach(function (path, entry) { if (!entry.dir) { files[path] = entry; names.push(path); } });
+    var jname = null;
+    names.forEach(function (n) {
+      if (/^(.*\/)?(bank|qbank)\.json$/i.test(n) && (jname === null || n.length < jname.length)) jname = n;
+    });
+    if (!jname) throw new Error('压缩包里缺少 bank.json（题库数据文件）');
+    var baseDir = jname.indexOf('/') >= 0 ? jname.slice(0, jname.lastIndexOf('/') + 1) : '';
+    return files[jname].async('text').then(function (txt) {
+      var obj; try { obj = JSON.parse(txt); } catch (e) { throw new Error('bank.json 不是合法的 JSON'); }
+      var pkg = cbNormPackage(obj);
+      cbCheckConflicts(pkg);
+      var info = { files: files, baseDir: baseDir };
+      CB.zipInfo = info; CB.pkg = pkg;
+      var n = cbCountAssets(pkg, info);
+      if (prev) prev.innerHTML = cbPreviewHtml(pkg, n);
+      if (pub) pub.disabled = false;
+      cbSay('已读取题库包，可发布到云端');
+    });
+  }).catch(fail);
+}
+function cbPublish() {
+  if (!CB.pkg || CB.busy) return;
+  var pkg = CB.pkg, info = CB.zipInfo, bkey = pkg.bkey;
+  var rw = cbRewriteRefs(JSON.parse(JSON.stringify(pkg.data)), bkey, info);
+  var assetRefs = rw.refs, map = rw.map, outData = rw.data;
+  var msg = '确定把「' + pkg.title + '」（' + bkey + '，共 ' + pkg.meta.total + ' 题）发布到云端？\n\n' +
+    (assetRefs.length ? '将同时上传 ' + assetRefs.length + ' 个云端素材。\n' : '') +
+    '若已有同标识题库会被覆盖；发布后学生端刷新页面即生效。';
+  if (!confirm(msg)) return;
+  CB.busy = true;
+  var pub = $('#cb-publish'); if (pub) pub.disabled = true;
+  var CHUNK = 180 * 1024;
+  function nextAsset(ai) {
+    if (ai >= assetRefs.length) return Promise.resolve(true);
+    var ref = assetRefs[ai], entry = info.files[map[ref]];
+    cbSay('上传素材 ' + (ai + 1) + ' / ' + assetRefs.length + '：' + ref);
+    return entry.async('uint8array').then(function (bytes) {
+      var chunks = Math.max(1, Math.ceil(bytes.length / CHUNK));
+      function nextChunk(ci) {
+        if (ci >= chunks) return Promise.resolve(true);
+        var part = bytes.subarray(ci * CHUNK, Math.min(bytes.length, (ci + 1) * CHUNK));
+        var bin = '';
+        for (var k = 0; k < part.length; k++) bin += String.fromCharCode(part[k]);
+        cbSay('上传素材 ' + (ai + 1) + ' / ' + assetRefs.length + '：' + ref + '（分片 ' + (ci + 1) + ' / ' + chunks + '）');
+        return DB.cloudAssetPut({
+          bank: bkey, path: ref, idx: ci, chunks: chunks, size: bytes.length,
+          mime: (window.QBCLOUD && QBCLOUD.guessMime) ? QBCLOUD.guessMime(ref) : '',
+          chunk: btoa(bin)
+        }).then(function (ok) {
+          if (!ok) throw new Error('素材分片写入失败：' + ref);
+          return nextChunk(ci + 1);
+        });
+      }
+      return nextChunk(0);
+    }).then(function () { return nextAsset(ai + 1); });
+  }
+  var chain = Promise.resolve(true);
+  if (assetRefs.length) {
+    chain = chain.then(function () { return DB.cloudAssetClear(bkey); }).then(function (ok) {
+      if (!ok) throw new Error('清理旧素材失败');
+      return nextAsset(0);
+    });
+  }
+  chain.then(function () {
+    cbSay('正在写入题库数据…');
+    return DB.saveCloudBank({ bkey: bkey, title: pkg.title, ver: pkg.ver, data: outData, meta: pkg.meta, active: 1 });
+  }).then(function (ok) {
+    if (!ok) throw new Error('题库写入云端失败');
+    CB.busy = false;
+    cbSay('✅ 已发布，学生端刷新页面即生效');
+    toast('已发布云端题库「' + pkg.title + '」，学生端刷新即生效');
+    var p = (window.QBCLOUD && QBCLOUD.reload) ? QBCLOUD.reload() : Promise.resolve();
+    return p.catch(function () {}).then(renderCbList);
+  }).catch(function (e) {
+    CB.busy = false;
+    if (pub) pub.disabled = false;
+    cbSay('发布失败：' + (e && e.message || e));
+  });
+}
+function renderCbList() {
+  var box = document.getElementById('cb-list'); if (!box) return;
+  box.innerHTML = '<p class="muted">加载中…</p>';
+  DB.cloudBanksList().then(function (list) {
+    if (!box || !document.body.contains(box)) return;
+    if (!list || !list.length) { box.innerHTML = '<p class="muted">云端暂无题库。</p>'; return; }
+    var h = '<table><thead><tr><th>题库名称</th><th>标识</th><th>题数</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
+    list.forEach(function (b) {
+      var meta = b.meta || {};
+      var total = (meta.total != null) ? (meta.total + ' 题') : '—';
+      h += '<tr><td><b>' + esc(b.title || b.bkey) + '</b>' + (meta.note ? '<div class="tiny">' + esc(meta.note) + '</div>' : '') + '</td>' +
+        '<td class="tiny"><code>' + esc(b.bkey) + '</code></td>' +
+        '<td class="tiny" style="white-space:nowrap">' + esc(total) + '</td>' +
+        '<td style="white-space:nowrap"><span class="rate ' + (b.active ? 'g' : 'y') + '">' + (b.active ? '已上线' : '已下线') + '</span></td>' +
+        '<td class="tiny" style="white-space:nowrap">' + esc(fmtTime(b.updated_at)) + '</td>' +
+        '<td style="white-space:nowrap"><button class="btn sm ' + (b.active ? 'gray' : '') + '" data-cb-toggle="' + esc(b.bkey) + '" data-cb-on="' + (b.active ? '1' : '0') + '">' + (b.active ? '下线' : '上线') + '</button> ' +
+        '<button class="btn sm danger" data-cb-del="' + esc(b.bkey) + '" data-cb-title="' + esc(b.title || b.bkey) + '">删除</button></td></tr>';
+    });
+    h += '</tbody></table>';
+    box.innerHTML = h;
+    $$('#cb-list [data-cb-toggle]').forEach(function (btn) {
+      btn.onclick = function () {
+        var key = btn.getAttribute('data-cb-toggle'), on = btn.getAttribute('data-cb-on') === '1';
+        btn.disabled = true;
+        DB.setCloudBankActive(key, !on).then(function (ok) {
+          if (!ok) { toast('操作失败，请重试'); btn.disabled = false; return; }
+          toast('已' + (!on ? '上线' : '下线') + '云端题库「' + key + '」，学生端刷新后生效');
+          var p = (window.QBCLOUD && QBCLOUD.reload) ? QBCLOUD.reload() : Promise.resolve();
+          return p.catch(function () {}).then(renderCbList);
+        });
+      };
+    });
+    $$('#cb-list [data-cb-del]').forEach(function (btn) {
+      btn.onclick = function () {
+        var key = btn.getAttribute('data-cb-del'), nm = btn.getAttribute('data-cb-title') || key;
+        if (!confirm('确定删除云端题库「' + nm + '」（' + key + '）？\n\n删除后学生端将不再显示该题库，题库数据与云端素材一并清除，不可恢复。')) return;
+        btn.disabled = true;
+        DB.deleteCloudBank(key).then(function (ok) {
+          if (!ok) { toast('删除失败，请重试'); btn.disabled = false; return; }
+          toast('已删除云端题库「' + nm + '」');
+          var p = (window.QBCLOUD && QBCLOUD.reload) ? QBCLOUD.reload() : Promise.resolve();
+          return p.catch(function () {}).then(renderCbList);
+        });
+      };
+    });
+  }).catch(function () {
+    box.innerHTML = '<p class="err">读取云端题库失败，请点「刷新列表」重试。</p>';
+  });
+}
 function renderUp() {
   $('#pane-up').innerHTML = dataBanner() +
     '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
-    '<h2 style="margin:0">📤 上传题库（题库 + 音频压缩包）</h2>' +
+    '<h2 style="margin:0">☁️ 云端题库（学生端即时生效）</h2>' +
+    '<button class="btn gray sm" id="cb-refresh">刷新列表</button></div>' +
+    '<p class="tiny" style="margin:8px 0">学生打开页面时从这里加载<b>已上线</b>的题库。这里的「上线 / 下线 / 删除 / 发布」在<b>任意一台电脑登录教师端</b>都能操作，<b>不用重新部署网站，也不用指定账号</b>；学生端刷新页面即生效。老题库不受影响。</p>' +
+    '<div id="cb-list" class="scroll"><p class="muted">加载中…</p></div>' +
+    '<div style="margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">' +
+    '<div class="row" style="justify-content:space-between;align-items:center"><b>发布题库数据包</b><span class="tiny">.zip（bank.json + 新音频 / 图片）或 .json</span></div>' +
+    '<p class="tiny" style="margin:6px 0">题库数据包由 AI 分析审核后生成：<code>bank.json</code> 写题目、答案与素材路径（<code>{bkey,title,ver,data:{groups:[...],bank:[...]}}</code>）；要新增的音频 / 题卡图片按原路径一起放进 zip，发布时自动上传为云端素材并改写引用；网站上已有的素材路径不用重复放。</p>' +
+    '<div id="cb-drop" style="border:2px dashed var(--brand);border-radius:var(--ios-r-md);background:var(--brandsoft);padding:16px;text-align:center;cursor:pointer">' +
+    '<div style="font-weight:600">把题库数据包（.zip / .json）拖到这里，或点击选择</div>' +
+    '<div class="tiny" style="margin-top:4px">发布后立即写入云端题库，学生刷新页面即可看到</div>' +
+    '<input type="file" id="cb-file" accept=".zip,.json" style="display:none"></div>' +
+    '<div id="cb-preview" style="margin-top:10px"></div>' +
+    '<div class="row" style="margin-top:8px"><button class="btn" id="cb-publish" disabled>发布到云端</button>' +
+    '<button class="btn gray sm" id="cb-clear">清空</button><span id="cb-msg" class="tiny"></span></div></div></div>' +
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center">' +
+    '<h2 style="margin:0">📤 上传原始题库（给 AI 分析）</h2>' +
     '<span class="tiny">完成后把批次号发到对话里，我来分析</span></div>' +
     '<p class="tiny" style="margin:8px 0">把要新增的<b>题库文件与音频</b>打包成一个 <b>.zip</b>，直接拖进下面虚线框（或点击选择）。' +
     '页面会先在<b>本机</b>解压预览清单，再分片上传到云端；上传成功后把<b>批次号</b>发给我，我会按固定流程处理：' +
@@ -2511,6 +2822,28 @@ function renderUp() {
     '<div id="up-history" class="scroll"><p class="muted">加载中…</p></div></div>';
   bindBanner();
   UP.file = null; UP.entries = null; UP.batch = null; UP.busy = false;
+  CB = { file: null, pkg: null, zipInfo: null, busy: false };
+  renderCbList();
+  (function () {
+    var rf = $('#cb-refresh'); if (rf) rf.onclick = renderCbList;
+    var cdrop = $('#cb-drop'), cinp = $('#cb-file'), cclear = $('#cb-clear'), cpub = $('#cb-publish');
+    if (cdrop && cinp) {
+      cdrop.onclick = function () { cinp.click(); };
+      cinp.onchange = function () { if (cinp.files && cinp.files[0]) cbHandleFile(cinp.files[0]); };
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        cdrop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); cdrop.style.background = 'var(--brandsoft)'; });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        cdrop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); cdrop.style.background = ''; });
+      });
+      cdrop.addEventListener('drop', function (e) {
+        var dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) cbHandleFile(dt.files[0]);
+      });
+    }
+    if (cclear) cclear.onclick = cbClearPkg;
+    if (cpub) cpub.onclick = cbPublish;
+  })();
   var drop = $('#up-drop'), inp = $('#up-file'), msg = $('#up-msg'), send = $('#up-send');
   function say(t) { if (msg) msg.textContent = t; }
   function handle(f) {
@@ -2890,7 +3223,8 @@ function renderCompare(a, b) {
   var u = sessionStorage.getItem('mzzk_teacher');
   if (u && AUTH_ACCOUNTS[u]) {
     AUTH = loadAuth(u);
-    enter();
+    var go = function () { enter(); };
+    if (window.QBCLOUD && QBCLOUD.ready) QBCLOUD.ready.then(go, go); else go();
   }
 })();
 </script>

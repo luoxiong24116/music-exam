@@ -2,6 +2,9 @@
    共享云端数据层（学生端 / 教师端共用）
    依赖：WorkBuddyCloud CDN SDK
    ========================================================================== */
+/* 云端题库写入令牌（仅教师端发布/上下线/删除题库使用；学生端即使看到也无法改题库） */
+var QBANK_BANK_TOKEN = 'qbk_766581325eac86244a9a206b4be91df9';
+
 var PUBLIC_CONFIG = {
   endpoint: 'https://music-exam-24321.app.workbuddy.host',
   publishableKey: 'wbpk_j9xIitf0fu2Te1TKVMpTEU_q3Zn48nXQO8ryo4CM4G1Wl9OYuvoBaYs',
@@ -121,6 +124,58 @@ var DB = {
   uploadBatches: function () {
     var c = cloudInit(); if (!c) return Promise.resolve([]);
     return c.database.from('qbank_uploads').select('batch,name,size,idx,total,created_at').order('created_at', { ascending: false })
+      .then(function (r) { return r.error ? [] : (r.data || []); });
+  },
+
+  /* ---------- 云端题库（教师端发布 / 学生端加载，无需重新部署） ----------
+     数据表：qbank_banks（题库，data={groups,bank}）/ qbank_assets（云端素材分片）
+     读：匿名只读；写：走带令牌的 SECURITY DEFINER RPC，学生端无法改写题库。 */
+  cloudBanks: function (opt) {
+    var c = cloudInit(); if (!c) return Promise.resolve([]);
+    opt = opt || {};
+    var q = c.database.from('qbank_banks').select('bkey,title,ver,active,meta,data,updated_at').order('updated_at', { ascending: false });
+    if (opt.activeOnly) q = q.eq('active', 1);
+    return q.then(function (r) { return r.error ? [] : (r.data || []); });
+  },
+  cloudBanksList: function () {
+    var c = cloudInit(); if (!c) return Promise.resolve([]);
+    return c.database.from('qbank_banks').select('bkey,title,ver,active,meta,updated_at').order('updated_at', { ascending: false })
+      .then(function (r) { return r.error ? [] : (r.data || []); });
+  },
+  saveCloudBank: function (o) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.rpc('qbank_save_bank', {
+      p_key: o.bkey, p_title: o.title || '', p_ver: o.ver || '', p_data: o.data || {},
+      p_meta: o.meta || {}, p_active: o.active ? 1 : 0, p_token: QBANK_BANK_TOKEN
+    }).then(function (r) { return !(r && r.error); }).catch(function () { return false; });
+  },
+  setCloudBankActive: function (bkey, on) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.rpc('qbank_set_active', {
+      p_key: bkey, p_active: on ? 1 : 0, p_token: QBANK_BANK_TOKEN
+    }).then(function (r) { return !(r && r.error); }).catch(function () { return false; });
+  },
+  deleteCloudBank: function (bkey) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.rpc('qbank_delete_bank', { p_key: bkey, p_token: QBANK_BANK_TOKEN })
+      .then(function (r) { return !(r && r.error); }).catch(function () { return false; });
+  },
+  cloudAssetPut: function (o) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.rpc('qbank_asset_put', {
+      p_bank: o.bank, p_path: o.path, p_idx: o.idx || 0, p_chunks: o.chunks || 1,
+      p_size: o.size || 0, p_mime: o.mime || '', p_chunk: o.chunk || '', p_token: QBANK_BANK_TOKEN
+    }).then(function (r) { return !(r && r.error); }).catch(function () { return false; });
+  },
+  cloudAssetClear: function (bank) {
+    var c = cloudInit(); if (!c) return Promise.resolve(false);
+    return c.database.rpc('qbank_asset_clear', { p_bank: bank, p_token: QBANK_BANK_TOKEN })
+      .then(function (r) { return !(r && r.error); }).catch(function () { return false; });
+  },
+  cloudAssetChunks: function (bank, path) {
+    var c = cloudInit(); if (!c) return Promise.resolve([]);
+    return c.database.from('qbank_assets').select('idx,chunk,mime,chunks,size').eq('bank', bank).eq('path', path)
+      .order('idx', { ascending: true }).limit(2000)
       .then(function (r) { return r.error ? [] : (r.data || []); });
   },
 

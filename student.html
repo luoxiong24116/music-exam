@@ -787,7 +787,7 @@
 <script src="js/boot.js?v=20261218"></script>
 <script src="js/cloud-sdk.js?v=20261218"></script>
 <script>if(typeof WorkBuddyCloud==='undefined'){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"><\/scr'+'ipt>');}</script>
-<script src="js/cloud.js?v=20261228c"></script>
+<script src="js/cloud.js?v=20261229"></script>
 <script src="js/pass-rate.js?v=20261223"></script>
 <script src="js/petdata.js?v=20261228"></script>
 <script src="js/three.min.js?v=20261218"></script>
@@ -795,7 +795,7 @@
 <script src="js/pet.js?v=20261223"></script>
 <script src="js/pk.js?v=20261223"></script>
 <script src="js/qbank.js?v=20261228b"></script>
-<script src="js/newbank.js?v=20261228b"></script>
+<script src="js/qbank_cloud.js?v=20261229"></script>
 <script src="js/papers2.js?v=20261228"></script>
 <script src="js/scoreq.js?v=20261222"></script>
 <script src="js/meterq.js?v=20261218"></script>
@@ -828,6 +828,8 @@ function esc(s){
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+/* 云端题库素材路径（casset/<题库>/<路径>）：由 QBCLOUD 从云端取回后转 blob URL */
+function isCloudAsset(p){ return !!(p && window.QBCLOUD && QBCLOUD.isAsset && QBCLOUD.isAsset(p)); }
 function fmtSec(s){
   s = Math.max(0, Math.round(s));
   var m = Math.floor(s/60), q = s%60;
@@ -1794,6 +1796,7 @@ function renderUnit(){
   $('qBody').innerHTML = (u.type === 'group') ? htmlGroup(u) : htmlSingle(u);
   updateFlagNotice();
   bindUnit(u);
+  if (window.QBCLOUD && QBCLOUD.hydrate) QBCLOUD.hydrate($('qBody'));
   startTimerUI();
   if (u.type === 'group' && u.au) armHint(u);
   $('qProg').style.width = Math.round((S.idx + (u._done?1:0))/S.units.length*100) + '%';
@@ -1804,6 +1807,7 @@ function renderUnit(){
 function htmlGroup(u){
   var au = u.au || {};
   var hasAu = !!u.au;
+  var auAttr = hasAu ? (isCloudAsset(au.file) ? ('data-casset="' + esc(au.file) + '"') : ('src="' + esc(encodeURI(au.file || '')) + '"')) : '';
   var h = '';
   if (hasAu) {
     h += '<div class="card" style="margin-top:12px">'+
@@ -1814,7 +1818,7 @@ function htmlGroup(u){
       '</div>'+
       '<div class="auprog"><i id="auBar"></i></div>'+
       '<div class="autime" id="auTime">00:00 / 00:00</div>'+
-      '<audio id="auEl" preload="auto" src="'+esc(encodeURI(au.file||''))+'"></audio>'+
+      '<audio id="auEl" preload="auto" '+auAttr+'></audio>'+
       '<div id="hintWrap"></div>'+
       '</div>';
   } else {
@@ -1853,7 +1857,8 @@ function typeName(t){
 }
 function qimgHtml(q){
   if (!q || !q.img) return '';
-  return '<div class="qimg"><img loading="lazy" src="'+esc(encodeURI(q.img))+'" alt="题图" '+
+  var ca = isCloudAsset(q.img);
+  return '<div class="qimg"><img loading="lazy" '+(ca ? ('data-casset="'+esc(q.img)+'"') : ('src="'+esc(encodeURI(q.img))+'"'))+' alt="题图" '+
     'onerror="this.parentNode.innerHTML=\'<div class=&quot;cap&quot;>题图加载失败，请检查网络后刷新</div>\'"></div>';
 }
 function scoreHtml(q){
@@ -1880,7 +1885,7 @@ function optHtml(op, qi, slot, q){
     var img = imgs && imgs[i];
     return '<button class="opt'+(img?' img':'')+'" data-qi="'+qi+'" data-slot="'+slot+'" data-i="'+i+'">'+
       '<span class="k">'+LTR[i]+'</span>'+
-      (img ? '<img loading="lazy" src="'+esc(encodeURI(img))+'" alt="'+esc(t)+'">' : '<span>'+esc(t)+'</span>')+
+      (img ? (isCloudAsset(img) ? '<img loading="lazy" data-casset="'+esc(img)+'" alt="'+esc(t)+'">' : '<img loading="lazy" src="'+esc(encodeURI(img))+'" alt="'+esc(t)+'">') : '<span>'+esc(t)+'</span>')+
       '</button>';
   }).join('');
 }
@@ -2037,6 +2042,16 @@ function recordResult(u, q, qi, ok){
 function togglePlay(){
   var u = S.units[S.idx], au = $('auEl');
   if (!au) return;
+  /* 云端题库音频：先取回素材再播放（首次点击时可能尚未加载完） */
+  if (!au.getAttribute('src') && au.getAttribute('data-casset') && window.QBCLOUD) {
+    QBCLOUD.assetUrl(au.getAttribute('data-casset')).then(function(url){
+      au.src = url; try { au.load(); } catch (e) {}
+      togglePlay();
+    }).catch(function(){
+      var s = $('auCnt'); if (s) s.textContent = '音频加载失败（文件缺失或断网）';
+    });
+    return;
+  }
   if (au.paused) {
     if (u.maxPlay && (u._play||0) >= u.maxPlay) return;
     u._play = (u._play||0) + 1;
@@ -2294,7 +2309,7 @@ document.addEventListener('keydown', function(e){
 });
 
 /* ---------- 启动 ---------- */
-function boot(){
+function bootRun(){
   buildPool();
   initSetup();
   [$('btnSwitch')].forEach(function(b){ b.onclick = switchIdentity; });
@@ -2353,6 +2368,11 @@ function boot(){
   show('login');
 }
 
+function boot(){
+  /* 先等云端题库拉取完成（失败会自动用本地 newbank.js 兜底），再构建题库池 */
+  if (window.QBCLOUD && QBCLOUD.ready) QBCLOUD.ready.then(bootRun, bootRun);
+  else bootRun();
+}
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
